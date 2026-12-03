@@ -295,7 +295,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     min_distinct = max(8, (scene_count + 1) // 2)
     for _round in range(3):  # round-robin: one clip per query, then again
         for query, label, candidates in pools:
-            if len(selected) >= scene_count:
+            if len(selected) >= max(scene_count, min_distinct):
                 break
             for candidate in candidates:
                 if candidate["page_url"] in seen:
@@ -367,9 +367,9 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
             "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=1620:2880,fps=30,"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
-            "drawbox=x=0:y=0:w=1080:h=1920:color=0x070D1C@0.58:t=fill:enable='between(t,0,0.18)',"
+            f"drawbox=x=0:y=0:w=1080:h=1920:color=0x070D1C@0.58:t=fill:enable='between(t,{1.2 if index == 0 else 0},{1.38 if index == 0 else 0.18})',"
             f"drawtext=fontfile={FONT}:text='GT  •  AI':fontsize=54:fontcolor=0xF5C518:"
-            "x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,0.18)',"
+            f"x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,{1.2 if index == 0 else 0},{1.38 if index == 0 else 0.18})',"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
             + hook_overlay
             + f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
