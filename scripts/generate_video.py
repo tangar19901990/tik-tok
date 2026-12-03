@@ -114,14 +114,15 @@ def make_motion_background(duration, target, headline, hook="", points=None):
         hook_path = ff_path(hook_file)
         accent = accents[index % len(accents)]
         clip = work / f"motion-{index:02d}.mp4"
+        show_after_hook = ":enable='gte(t,1.2)'" if index == 0 else ""
         filters = [
             "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
             f"drawbox=x='mod(t*190+{index*73},1180)-100':y=0:w=7:h=1920:color={accent}@0.75:t=fill",
             f"drawbox=x=70:y=260:w=940:h=3:color={accent}@0.9:t=fill",
             f"drawbox=x=70:y=1510:w=940:h=3:color={accent}@0.9:t=fill",
-            f"drawtext=fontfile={font}:text='{index+1:02d}':fontsize=190:fontcolor={accent}@0.95:x=(w-text_w)/2:y=620:shadowcolor=black:shadowx=5:shadowy=5:enable='gte(t,1.2)' if index == 0 else '1'",
-            f"drawtext=fontfile={font}:textfile='{scene_path}':fontsize=54:fontcolor=white:line_spacing=18:x=(w-text_w)/2:y=940:box=1:boxcolor=0x070D1C@0.72:boxborderw=28:enable='gte(t,1.2)' if index == 0 else '1'",
-            f"drawtext=fontfile={font}:text='GT  •  ТЕХНОЛОГІЇ':fontsize=24:fontcolor={accent}:x=80:y=300:enable='gte(t,1.2)' if index == 0 else '1'",
+            f"drawtext=fontfile={font}:text='{index+1:02d}':fontsize=190:fontcolor={accent}@0.95:x=(w-text_w)/2:y=620:shadowcolor=black:shadowx=5:shadowy=5{show_after_hook}",
+            f"drawtext=fontfile={font}:textfile='{scene_path}':fontsize=54:fontcolor=white:line_spacing=18:x=(w-text_w)/2:y=940:box=1:boxcolor=0x070D1C@0.72:boxborderw=28{show_after_hook}",
+            f"drawtext=fontfile={font}:text='GT  •  ТЕХНОЛОГІЇ':fontsize=24:fontcolor={accent}:x=80:y=300{show_after_hook}",
             "drawbox=x=0:y='mod(t*220,2100)-180':w=1080:h=4:color=0xFFFFFF@0.35:t=fill",
             "noise=alls=4:allf=t+u",
             "vignette=PI/5",
