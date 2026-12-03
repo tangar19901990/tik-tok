@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import urllib.parse
@@ -6,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://commons.wikimedia.org/w/api.php"
+PIXABAY_API = "https://pixabay.com/api/videos/"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 SEARCHES = {
@@ -127,6 +129,57 @@ def commons_search(query):
     return results
 
 
+def _pick_variant(videos):
+    """Pick the best Pixabay rendition: HD enough, not huge."""
+    for name in ("large", "medium", "small"):
+        v = (videos or {}).get(name) or {}
+        if not v.get("url"):
+            continue
+        w, h = v.get("width", 0), v.get("height", 0)
+        if max(w, h) >= 1280 and 0 < v.get("size", 0) <= 45_000_000:
+            return v
+    v = (videos or {}).get("medium") or {}
+    return v if v.get("url") else None
+
+
+def pixabay_search(query):
+    key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not key:
+        return []
+    params = {
+        "key": key,
+        "q": query[:100],
+        "video_type": "film",
+        "per_page": 20,
+        "safesearch": "true",
+        "order": "popular",
+    }
+    request = urllib.request.Request(
+        PIXABAY_API + "?" + urllib.parse.urlencode(params),
+        headers={"User-Agent": "GT-AI-Content-Factory/2.2 (video research)"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = json.loads(response.read().decode("utf-8"))
+
+    results = []
+    for hit in data.get("hits", []):
+        variant = _pick_variant(hit.get("videos"))
+        if not variant or hit.get("duration", 0) < 3:
+            continue
+        results.append({
+            "provider": "Pixabay",
+            "title": clean_text(hit.get("tags", "")),
+            "url": variant["url"],
+            "page_url": hit.get("pageURL", ""),
+            "artist": clean_text(hit.get("user", "")) or "Author not listed",
+            "license": "Pixabay Content License",
+            "license_url": "https://pixabay.com/service/license-summary/",
+            "vertical": variant.get("height", 0) > variant.get("width", 0),
+        })
+    results.sort(key=lambda c: not c["vertical"])  # vertical clips first
+    return results
+
+
 def download_video(url, target):
     request = urllib.request.Request(url, headers={"User-Agent": "GT-AI-Content-Factory/2.1"})
     with urllib.request.urlopen(request, timeout=90) as response:
@@ -175,11 +228,12 @@ def build_visual_video(duration, target, title, research, temp_dir):
     seen = set()
 
     for query, label in searches:
-        try:
-            candidates = commons_search(query)
-        except Exception as exc:
-            print(f"Wikimedia Commons search unavailable for '{query}': {exc}")
-            continue
+        candidates = []
+        for search in (pixabay_search, commons_search):
+            try:
+                candidates += search(query)
+            except Exception as exc:
+                print(f"{search.__name__} unavailable for '{query}': {exc}")
         for candidate in candidates:
             if candidate["page_url"] in seen:
                 continue
@@ -224,7 +278,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
         frames = max(1, round(segment * 30))
         fade_out_start = max(0, segment - 0.28)
         filters = (
-            "scale=1080:1920:force_original_aspect_ratio=increase,"
+            "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=1080:1920,fps=30,"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
@@ -255,7 +309,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
     ], check=True)
 
     return [{
-        "provider": "Wikimedia Commons",
+        "provider": item.get("provider", "Wikimedia Commons"),
         "source_title": item["title"],
         "page_url": item["page_url"],
         "author": item["artist"],

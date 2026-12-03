@@ -124,7 +124,12 @@ def main():
     duration = get_duration(audio)
     write_ass(events, script, duration, subtitles)
     research = topic.get('research', {})
-    visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
+    try:
+        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
+    except Exception as exc:
+        print(f"Stock footage unavailable ({exc}); using generated motion graphics")
+        make_motion_background(duration, background, topic['title'])
+        visual_sources = [{"provider": "generated motion graphics"}]
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
