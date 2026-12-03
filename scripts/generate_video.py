@@ -9,7 +9,7 @@ from pathlib import Path
 import edge_tts
 from ffmpeg_paths import ff_path
 from captions import write_ass
-from music import make_music
+from music import make_music\nfrom sfx import make_sfx
 from script_writer import apply_to_topic
 from visuals import build_visual_video
 
@@ -61,7 +61,7 @@ def create_voice(text, target):
 
     async def save():
         communicate = edge_tts.Communicate(
-            text, VOICE, rate="-8%", volume="+0%", boundary="WordBoundary"
+            text, VOICE, rate="+6%", volume="+0%", boundary="WordBoundary"
         )
         with open(target, "wb") as audio_file:
             async for chunk in communicate.stream():
@@ -157,7 +157,7 @@ def main():
     duration = get_duration(audio)
     if duration < 25 or duration > 50:
         raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside the 25–50s safety range for a 30–45s target.")
-    write_ass(events, script, duration, subtitles)
+    write_ass(events, script, duration, subtitles, hook=topic["hook"])
     research = topic.get('research', {})
     try:
         visual_sources = build_visual_video(duration, background, topic["title"], research, TEMP, [topic["hook"], *topic["points"], topic["ending"]])
@@ -177,18 +177,43 @@ def main():
             print(f"Music skipped: {exc}")
             use_music = False
 
+    sfx = TEMP / "sfx.wav"
+    sfx_volume = float(os.environ.get("SFX_VOLUME", "0.5"))
+    use_sfx = sfx_volume > 0
+    if use_sfx:
+        try:
+            make_sfx(duration, sfx)
+        except Exception as exc:
+            print(f"SFX skipped: {exc}")
+            use_sfx = False
+
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = ff_path(subtitles)
-    command = ["ffmpeg", "-y", "-i", str(background), "-i", str(audio)]
+    inputs = [str(background), str(audio)]
+    graph = [f"[0:v]ass='{subtitle_path}'[v]"]
+    mix = ["[1:a]"]
+    next_index = 2
     if use_music:
-        command += ["-i", str(music), "-filter_complex",
-                    f"[0:v]ass='{subtitle_path}'[v];[2:a]volume={music_volume}[m];"
-                    "[m][1:a]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=350[ducked];"
-                    "[1:a][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
-                    "alimiter=limit=0.95[a]",
-                    "-map", "[v]", "-map", "[a]"]
+        inputs.append(str(music))
+        graph.append(f"[{next_index}:a]volume={music_volume}[m]")
+        graph.append("[m][1:a]sidechaincompress=threshold=0.025:ratio=8:"
+                     "attack=20:release=350[ducked]")
+        mix.append("[ducked]")
+        next_index += 1
+    if use_sfx:
+        inputs.append(str(sfx))
+        graph.append(f"[{next_index}:a]volume={sfx_volume}[s]")
+        mix.append("[s]")
+        next_index += 1
+    if len(mix) > 1:
+        graph.append("".join(mix) + f"amix=inputs={len(mix)}:duration=first:"
+                     "dropout_transition=0:normalize=0,alimiter=limit=0.95[a]")
     else:
-        command += ["-vf", f"ass='{subtitle_path}'", "-map", "0:v:0", "-map", "1:a:0"]
+        graph.append("[1:a]alimiter=limit=0.95[a]")
+    command = ["ffmpeg", "-y"]
+    for item_path in inputs:
+        command += ["-i", item_path]
+    command += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]"]
     command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
@@ -203,7 +228,7 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "voice_rate": "-8%",
+        "voice_rate": "+6%",
         "target_duration_seconds": "30–45",
         "visual_style": (
             "generated animated motion graphics fallback with word-synced captions"
@@ -211,7 +236,7 @@ def main():
             else "openly licensed stock footage (Pixabay / Wikimedia Commons), distinct relevant clips, and word-synced captions"
         ),
         "script_writer": topic.get("script_writer", "template"),
-        "music": "generated ambient pad" if use_music else None,
+        "music": "generated 120 BPM beat bed" if use_music else None,\n        "sfx": "generated whoosh/impact/riser" if use_sfx else None,\n        "cut_seconds": 1.5,
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),
