@@ -9,7 +9,8 @@ from pathlib import Path
 import edge_tts
 from ffmpeg_paths import ff_path
 from captions import write_ass
-from music import make_music\nfrom sfx import make_sfx
+from music import make_music
+from sfx import make_sfx
 from script_writer import apply_to_topic
 from visuals import build_visual_video
 
