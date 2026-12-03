@@ -100,7 +100,7 @@ def make_motion_background(duration, target, headline, hook="", points=None):
     content = [headline] + list(points or [])
     if not content:
         content = [headline]
-    scene_count = max(6, min(10, int((duration + 2.999) // 3)))
+    scene_count = max(6, int((duration + 2.999) // 3))
     segment = duration / scene_count
     accents = ["0x00D9FF", "0xF5C518", "0xE01F26"]
     clips = []
@@ -161,10 +161,12 @@ def main():
     write_ass(events, script, duration, subtitles, start_offset=1.2)
     research = topic.get('research', {})
     try:
-        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP, hook=topic.get('hook', ''))
+        visual_sources = build_visual_video(duration, background, topic["title"], research, TEMP, hook=topic.get("hook", ""), points=topic.get("points", []))
     except Exception as exc:
         print(f"Stock footage unavailable ({exc}); using generated motion graphics")
         make_motion_background(duration, background, topic["title"], topic.get("hook", ""), topic.get("points", []))
+        VISUAL_REPORT["degradation_tier"] = "graphics_only"
+        VISUAL_REPORT["graphic_scenes"] = max(6, int((duration + 2.999) // 3))
         visual_sources = [{"provider": "multi-scene motion graphics"}]
 
     music = TEMP / "music.wav"
