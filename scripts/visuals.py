@@ -170,6 +170,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
     searches = SEARCHES.get(category, SEARCHES["general"])
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
+    relevance_terms = topic_terms(title, research, category)
     selected = []
     seen = set()
 
