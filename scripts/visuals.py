@@ -258,7 +258,7 @@ BLOCK_TAGS = {
 }
 
 
-def build_visual_video(duration, target, title, research, temp_dir):
+def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     category = (research or {}).get("category", "general")
     searches = list(SEARCHES.get(category, SEARCHES["general"]))
     known = {query for query, _ in searches}
@@ -338,6 +338,9 @@ def build_visual_video(duration, target, title, research, temp_dir):
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = ff_path(caption_file)
+        hook_file = media_dir / "hook.txt"
+        hook_file.write_text(hook, encoding="utf-8")
+        hook_path = ff_path(hook_file)
         zoom = (f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
                 else f"max(1.10-{step:.6f}*on,1.0)")
         fades = ""
@@ -345,15 +348,22 @@ def build_visual_video(duration, target, title, research, temp_dir):
             fades += "fade=t=in:st=0:d=0.3,"
         if index == scene_count - 1:
             fades += f"fade=t=out:st={max(0, segment - 0.4):.3f}:d=0.4,"
+        hook_overlay = (
+            f"drawbox=x=90:y=420:w=900:h=200:color=0x070D1C@0.72:t=fill:enable='between(t,0,1.2)',"
+            f"drawtext=fontfile={FONT}:textfile='{hook_path}':fontsize=64:fontcolor=white:"
+            "x=(w-text_w)/2:y=485:shadowcolor=black:shadowx=3:shadowy=3:enable='between(t,0,1.2)',"
+        ) if index == 0 and hook else ""
         filters = (
             "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=1620:2880,fps=30,"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
-            f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
+            + hook_overlay
+            + f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
             "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
-            "shadowcolor=black:shadowx=2:shadowy=2,"
-            "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
+            "shadowcolor=black:shadowx=2:shadowy=2:"
+            + ("enable='gte(t,1.2)'," if index == 0 else "")
+            + "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
             f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
             "color=0xF5C518@0.95:t=fill,"
             f"{fades}format=yuv420p"
