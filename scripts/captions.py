@@ -52,6 +52,33 @@ def words_from_events(events, text, duration):
     return out
 
 
+def _norm(value):
+    return re.sub(r"[\W_]+", "", value.lower())
+
+
+def restore_punctuation(words, text):
+    """Replace event words by script tokens (with punctuation) when they align.
+    Returns the original words unchanged if alignment fails anywhere."""
+    tokens = text.split()
+    out, i = [], 0
+    for token in tokens:
+        target = _norm(token)
+        if not target:
+            continue
+        acc, start, end, taken = "", None, None, 0
+        while i < len(words) and len(acc) < len(target):
+            w, s, e = words[i]
+            acc += _norm(w)
+            start = s if start is None else start
+            end = e
+            i += 1
+            taken += 1
+        if acc != target or taken == 0:
+            return words
+        out.append((token, start, end))
+    return out if i == len(words) else words
+
+
 def group_words(words):
     """Group into short on-screen chunks; break after sentence punctuation."""
     chunks, current = [], []
@@ -63,7 +90,7 @@ def group_words(words):
             current = [item]
         else:
             current = candidate
-        if re.search(r"[.!?…]$", item[0]):
+        if len(current) >= 2 and re.search(r"[.!?…]$", item[0]):
             chunks.append(current)
             current = []
     if current:
@@ -80,7 +107,7 @@ def _stamp(sec):
 
 
 def write_ass(events, text, duration, target):
-    words = words_from_events(events, text, duration)
+    words = restore_punctuation(words_from_events(events, text, duration), text)
     chunks = group_words(words)
     header = (
         "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n"

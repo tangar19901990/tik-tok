@@ -222,6 +222,8 @@ def topic_terms(title, research, category):
 def candidate_relevance(candidate, terms):
     filename = urllib.parse.unquote(candidate.get("title", "")).lower()
     filename_words = set(re.findall(r"[a-z]{3,}", filename))
+    if filename_words & BLOCK_TAGS:
+        return 0
     return len(filename_words & terms)
 
 
@@ -236,7 +238,13 @@ EXTRA_SEARCHES = [
 GENERIC_TERMS = {
     "artificial", "intelligence", "computer", "robot", "technology", "digital",
     "data", "code", "coding", "programming", "network", "futuristic", "cyber",
-    "server", "laboratory", "science",
+    "server",
+}
+BLOCK_TAGS = {
+    "medicine", "medical", "doctor", "doctors", "hospital", "patient", "nurse",
+    "surgery", "dentist", "food", "cooking", "restaurant", "wedding", "baby",
+    "fashion", "model", "beach", "party", "dating", "yoga", "fitness", "military",
+    "weapon", "gun", "war", "soldier", "politics", "election",
 }
 
 
