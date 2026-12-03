@@ -326,9 +326,11 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
         )
 
     scene_count = len(selected)
-    segment = duration / scene_count
-    frames = max(1, round(segment * 30))
-    step = 0.10 / frames
+    transition_duration = 0.25
+    scene_duration = (duration + (scene_count - 1) * transition_duration) / scene_count
+    frames = max(1, round(scene_duration * 30))
+    scene_duration = frames / 30
+    step = 0.14 / frames
     clip_paths = []
 
     for index, item in enumerate(selected):
@@ -337,18 +339,19 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
         zoom = (
-            f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
-            else f"max(1.10-{step:.6f}*on,1.0)"
+            f"min(1+{step:.6f}*on,1.14)" if index % 2 == 0
+            else f"max(1.14-{step:.6f}*on,1.0)"
         )
         fades = ""
         if index == 0:
-            fades += "fade=t=in:st=0:d=0.3,"
+            fades += "fade=t=in:st=0:d=0.25,"
         if index == scene_count - 1:
-            fades += f"fade=t=out:st={max(0, segment - 0.4):.3f}:d=0.4,"
+            fades += f"fade=t=out:st={max(0, scene_duration - 0.35):.3f}:d=0.35,"
         filters = (
             "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=1620:2880,fps=30,"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
+            "eq=saturation=1.10:contrast=1.04,"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
             "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
@@ -360,20 +363,33 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
         )
         subprocess.run([
             "ffmpeg", "-y", "-stream_loop", "-1", "-i", item["local_path"],
-            "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
-            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+            "-t", f"{scene_duration:.3f}", "-vf", filters, "-frames:v", str(frames),
+            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
             "-pix_fmt", "yuv420p", str(clip),
         ], check=True)
         clip_paths.append(clip)
 
-    concat_file = media_dir / "concat.txt"
-    concat_file.write_text(
-        "".join("file '" + path.as_posix() + "'\n" for path in clip_paths),
-        encoding="utf-8",
-    )
+    # Smooth transitions replace abrupt cuts while preserving the exact target runtime.
+    ffmpeg_inputs = []
+    for clip in clip_paths:
+        ffmpeg_inputs.extend(["-i", str(clip)])
+    transitions = ("fade", "wipeleft", "slideleft")
+    filters = []
+    previous = "[0:v]"
+    for index in range(1, scene_count):
+        output = f"[v{index}]"
+        transition = transitions[(index - 1) % len(transitions)]
+        offset = index * (scene_duration - transition_duration)
+        filters.append(
+            f"{previous}[{index}:v]xfade=transition={transition}:"
+            f"duration={transition_duration:.2f}:offset={offset:.3f}{output}"
+        )
+        previous = output
     subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "ffmpeg", "-y", *ffmpeg_inputs,
+        "-filter_complex", ";".join(filters),
+        "-map", previous, "-an", "-c:v", "libx264",
+        "-preset", "veryfast", "-crf", "21",
         "-pix_fmt", "yuv420p", str(target),
     ], check=True)
 
