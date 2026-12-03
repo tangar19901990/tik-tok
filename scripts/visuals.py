@@ -8,6 +8,8 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
+from ffmpeg_paths import ff_path
+
 API = "https://commons.wikimedia.org/w/api.php"
 PIXABAY_API = "https://pixabay.com/api/videos/"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -246,7 +248,7 @@ GENERIC_TERMS = {
 BLOCK_TAGS = {
     "medicine", "medical", "doctor", "doctors", "hospital", "patient", "nurse",
     "surgery", "dentist", "food", "cooking", "restaurant", "wedding", "baby",
-    "fashion", "model", "beach", "party", "dating", "yoga", "fitness", "military",
+    "fashion", "beach", "party", "dating", "yoga", "fitness", "military",
     "weapon", "gun", "war", "soldier", "politics", "election",
 }
 
@@ -337,7 +339,7 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
-        caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
+        caption_path = ff_path(caption_file)
         zoom = (
             f"min(1+{step:.6f}*on,1.14)" if index % 2 == 0
             else f"max(1.14-{step:.6f}*on,1.0)"
