@@ -328,7 +328,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook='', poi
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
     relevance_terms = topic_terms(title, research, category)
-    scene_count = max(3, min(9, round(duration / SCENE_SECONDS)))
+    scene_count = max(8, int((duration + 2.999) // 3))
 
     pools = []
     query_report = []
