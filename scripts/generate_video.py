@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import edge_tts
+from visuals import build_visual_video
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
@@ -131,7 +132,8 @@ def main():
     create_voice(script, audio)
     duration = get_duration(audio)
     make_subtitles(script, duration, subtitles)
-    make_motion_background(duration, background, topic['title'])
+    research = topic.get('research', {})
+    visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
@@ -154,7 +156,8 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "visual_style": "original animated abstract background",
+        "visual_style": "four Wikimedia Commons photo scenes with motion, captions and transitions",
+        "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),
         "source": research.get("source"),
