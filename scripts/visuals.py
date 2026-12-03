@@ -66,6 +66,8 @@ SEARCHES = {
 }
 
 VIDEO_EXTENSIONS = (".webm", ".ogv", ".ogg", ".mp4", ".mov")
+VISUAL_REPORT = {"causes": {"resolution": 0, "relevance": 0, "license": 0, "download": 0, "duration": 0},
+                 "unique_clips": 0, "queries": []}
 
 RELEVANCE_TERMS = {
     "agent": {"agent", "agents", "robot", "automation", "automated"},
@@ -118,6 +120,7 @@ def commons_search(query):
         if not url.lower().split("?")[0].endswith(VIDEO_EXTENSIONS):
             continue
         if info.get("height", 0) < 720:
+            VISUAL_REPORT["causes"]["resolution"] += 1
             continue
         meta = info.get("extmetadata", {})
         license_name = clean_text(meta.get("LicenseShortName", {}).get("value", ""))
@@ -133,6 +136,7 @@ def commons_search(query):
             )
         )
         if not allowed:
+            VISUAL_REPORT["causes"]["license"] += 1
             continue
         results.append({
             "title": page.get("title", ""),
@@ -187,7 +191,11 @@ def pixabay_search(query):
     results = []
     for hit in data.get("hits", []):
         variant = _pick_variant(hit.get("videos"))
-        if not variant or hit.get("duration", 0) < 3:
+        if not variant:
+            VISUAL_REPORT["causes"]["resolution"] += 1
+            continue
+        if hit.get("duration", 0) < 3:
+            VISUAL_REPORT["causes"]["duration"] += 1
             continue
         results.append({
             "provider": "Pixabay",
@@ -198,6 +206,8 @@ def pixabay_search(query):
             "license": "Pixabay Content License",
             "license_url": "https://pixabay.com/service/license-summary/",
             "vertical": variant.get("height", 0) > variant.get("width", 0),
+            "width": variant.get("width", 0),
+            "height": variant.get("height", 0),
         })
     # vertical clips first; order inside each group changes daily so videos differ
     rng = random.Random(f"{date.today().toordinal()}-{query}")
@@ -276,6 +286,9 @@ BLOCK_TAGS = {
 
 
 def build_visual_video(duration, target, title, research, temp_dir, hook=''):
+    VISUAL_REPORT["causes"] = {"resolution": 0, "relevance": 0, "license": 0, "download": 0, "duration": 0}
+    VISUAL_REPORT["queries"] = []
+    VISUAL_REPORT["unique_clips"] = 0
     category = (research or {}).get("category", "general")
     searches = list(SEARCHES.get(category, SEARCHES["general"]))
     known = {query for query, _ in searches}
@@ -314,6 +327,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
                 relevance = candidate_relevance(candidate, relevance_terms, query)
                 if relevance < 1:
                     rejection_counts["relevance"] += 1
+                    VISUAL_REPORT["causes"]["relevance"] += 1
                     print(f"Video rejected as unrelated: {candidate['title']}")
                     continue
                 suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
@@ -323,9 +337,11 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
                     clip_length = video_duration(path)
                     if clip_length < 3:
                         rejection_counts["duration"] += 1
+                        VISUAL_REPORT["causes"]["duration"] += 1
                         raise ValueError("Video is shorter than 3 seconds")
                 except Exception as exc:
                     rejection_counts["download"] += 1
+                    VISUAL_REPORT["causes"]["download"] += 1
                     print(f"Video skipped: {exc}")
                     path.unlink(missing_ok=True)
                     continue
@@ -343,6 +359,8 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     print(f"Visuals: {unique_count} relevant unique clips for {scene_count} scenes")
     print("Visual rejection report: " + json.dumps(rejection_counts, ensure_ascii=False))
     print("Visual query report: " + json.dumps(query_report, ensure_ascii=False))
+    VISUAL_REPORT["queries"] = query_report
+    VISUAL_REPORT["unique_clips"] = unique_count
 
     if unique_count == 0:
         raise RuntimeError("No relevant stock clips; multi-scene motion graphics fallback required")
