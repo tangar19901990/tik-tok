@@ -81,26 +81,26 @@ def classify(text):
     return "general"
 
 def make_ukrainian_brief(item, category):
-    labels = {
-        "agent": "ШІ-агенти та автоматизація",
-        "models": "нові моделі штучного інтелекту",
-        "video": "генерація відео та зображень",
-        "security": "кібербезпека та цифрова безпека",
-        "robotics": "робототехніка",
-        "chips": "процесори та обчислювальні технології",
-        "research": "дослідження штучного інтелекту",
-        "general": "технології та штучний інтелект"
-    }
-    area = labels[category]
+    original_title = clean(item.get("title", ""))
+    summary = clean(item.get("summary", ""))
+    # Only read a feed summary aloud when it is already predominantly Cyrillic.
+    cyrillic = len(re.findall(r"[А-Яа-яІіЇїЄєҐґ]", summary))
+    latin = len(re.findall(r"[A-Za-z]", summary))
+    usable_summary = summary if summary and cyrillic >= max(12, latin * 0.35) else ""
+
+    title = original_title[:110] if original_title else "Нове повідомлення зі світу технологій"
+    hook = f"Сьогодні розбираємо конкретну новину від {item['source']}."
+    points = [f"Заголовок першоджерела: {title}."]
+    if usable_summary:
+        points.append(f"У короткому описі джерело зазначає: {usable_summary[:420]}")
+    else:
+        points.append("У стрічці джерела доступний заголовок, але немає достатнього українськомовного опису для точного переказу.")
+    points.append("Тому не домислюємо характеристики чи результати: повні деталі перевіряються в оригінальній публікації.")
     return {
-        "title": f"Свіжа новина: {area}",
-        "hook": f"У світі технологій з'явилося нове повідомлення про напрям {area}.",
-        "points": [
-            f"Про це повідомило джерело {item['source']}.",
-            "Перед висновками важливо прочитати першоджерело й перевірити, що саме оголошено.",
-            "Ми відстежуємо такі оновлення, щоб відділяти реальні зміни від гучних заголовків."
-        ],
-        "ending": "Перевір першоджерело за посиланням у файлі результату."
+        "title": title,
+        "hook": hook,
+        "points": points,
+        "ending": "Посилання на першоджерело збережене в описі випуску. Стежимо за підтвердженими новинами."
     }
 
 def main():
