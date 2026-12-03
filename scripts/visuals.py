@@ -62,7 +62,7 @@ SEARCHES = {
 
 
 def clean_text(value):
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
 def pexels_search(query, api_key):
@@ -155,7 +155,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
-        caption_path = str(caption_file.resolve()).replace("\\\\", "/").replace(":", "\\:")
+        caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
         frames = max(1, round(segment * 30))
         fade_out_start = max(0, segment - 0.28)
         filters = (
