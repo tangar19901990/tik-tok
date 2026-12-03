@@ -251,84 +251,94 @@ BLOCK_TAGS = {
 }
 
 
-def build_visual_video(duration, target, title, research, temp_dir):
+def build_visual_video(duration, target, title, research, temp_dir, script_parts=None):
+    """Create a story-led montage: each script beat gets its own search query."""
+    from scene_planner import build_scene_plan
+
     category = (research or {}).get("category", "general")
-    searches = list(SEARCHES.get(category, SEARCHES["general"]))
-    known = {query for query, _ in searches}
-    searches += [extra for extra in EXTRA_SEARCHES if extra[0] not in known]
+    plan = build_scene_plan(title, script_parts or [title], research)
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
     relevance_terms = topic_terms(title, research, category) | GENERIC_TERMS
-    scene_count = max(3, min(9, round(duration / SCENE_SECONDS)))
-
-    pools = []
-    for query, label in searches:
-        candidates = []
-        for search in (pixabay_search, commons_search):
-            if search is commons_search and len(candidates) >= 4:
-                continue
-            try:
-                candidates += search(query)
-            except Exception as exc:
-                print(f"{search.__name__} unavailable for '{query}': {exc}")
-        pools.append((query, label, iter(candidates)))
-
     selected = []
     seen = set()
-    for _round in range(3):  # round-robin: one clip per query, then again
-        for query, label, candidates in pools:
-            if len(selected) >= 4:
-                break
-            for candidate in candidates:
-                if candidate["page_url"] in seen:
-                    continue
-                seen.add(candidate["page_url"])
-                relevance = candidate_relevance(candidate, relevance_terms, query)
-                if relevance < 2:
-                    print(f"Video rejected as unrelated: {candidate['title']} (score {relevance})")
-                    continue
-                suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
-                path = media_dir / f"source-{len(selected)+1}{suffix}"
+    query_cache = {}
+
+    for scene in plan:
+        query = scene["search_query"]
+        if query not in query_cache:
+            candidates = []
+            for search in (pixabay_search, commons_search):
                 try:
-                    download_video(candidate["url"], path)
-                    clip_length = video_duration(path)
-                    if clip_length < 3:
-                        raise ValueError("Video is shorter than 3 seconds")
+                    candidates.extend(search(query))
                 except Exception as exc:
-                    print(f"Video skipped: {exc}")
-                    path.unlink(missing_ok=True)
-                    continue
-                candidate["local_path"] = str(path)
-                candidate["scene_label"] = label
-                candidate["search_query"] = query
-                candidate["duration"] = clip_length
-                candidate["relevance_score"] = relevance
-                selected.append(candidate)
-                break
-        if len(selected) >= 4:
+                    print(f"{search.__name__} unavailable for '{query}': {exc}")
+            query_cache[query] = candidates
+
+        ranked = sorted(
+            query_cache[query],
+            key=lambda item: candidate_relevance(item, relevance_terms, query),
+            reverse=True,
+        )
+        chosen = None
+        for candidate in ranked:
+            identity = candidate.get("page_url") or candidate.get("url")
+            if not identity or identity in seen:
+                continue
+            relevance = candidate_relevance(candidate, relevance_terms, query)
+            if relevance < 1:
+                continue
+            suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
+            path = media_dir / f"source-{len(selected)+1}{suffix}"
+            try:
+                download_video(candidate["url"], path)
+                clip_length = video_duration(path)
+                if clip_length < 3:
+                    raise ValueError("Video is shorter than 3 seconds")
+            except Exception as exc:
+                print(f"Scene {scene['index']} candidate skipped: {exc}")
+                path.unlink(missing_ok=True)
+                continue
+
+            candidate["local_path"] = str(path)
+            candidate["provider"] = candidate.get("provider", "Wikimedia Commons")
+            candidate["scene_label"] = scene["scene_label"]
+            candidate["search_query"] = query
+            candidate["script_text"] = scene["script_text"]
+            candidate["duration"] = clip_length
+            candidate["relevance_score"] = relevance
+            chosen = candidate
+            seen.add(identity)
             break
+
+        if chosen:
+            selected.append(chosen)
+            print(f"Scene {scene['index']}: {query} -> {chosen['title']} (score {chosen['relevance_score']})")
+        else:
+            print(f"Scene {scene['index']}: no suitable free footage for '{query}'")
 
     if len(selected) < 3:
         raise RuntimeError(
-            f"Only {len(selected)} distinct relevant licensed video clips were found; "
-            "at least 3 are required. Refusing to stretch or repeat weak footage."
+            f"Only {len(selected)} distinct relevant free clips were found for "
+            f"{len(plan)} planned scenes; at least 3 are required. "
+            "Switching to animated graphics instead of unrelated stock."
         )
-    scene_count = len(selected)
-    print(f"Visuals: {scene_count} distinct relevant clips for {scene_count} scenes")
 
+    scene_count = len(selected)
     segment = duration / scene_count
     frames = max(1, round(segment * 30))
     step = 0.10 / frames
     clip_paths = []
-    for index in range(scene_count):
-        item = selected[index]
-        start = 0.0
+
+    for index, item in enumerate(selected):
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
-        zoom = (f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
-                else f"max(1.10-{step:.6f}*on,1.0)")
+        zoom = (
+            f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
+            else f"max(1.10-{step:.6f}*on,1.0)"
+        )
         fades = ""
         if index == 0:
             fades += "fade=t=in:st=0:d=0.3,"
@@ -348,7 +358,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
             f"{fades}format=yuv420p"
         )
         subprocess.run([
-            "ffmpeg", "-y", "-stream_loop", "-1", "-ss", f"{start:.2f}", "-i", item["local_path"],
+            "ffmpeg", "-y", "-stream_loop", "-1", "-i", item["local_path"],
             "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
             "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
             "-pix_fmt", "yuv420p", str(clip),
@@ -357,7 +367,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
 
     concat_file = media_dir / "concat.txt"
     concat_file.write_text(
-        "".join("file '" + path.as_posix() + "'\n" for path in clip_paths),
+        "".join("file '" + path.as_posix() + "'\\n" for path in clip_paths),
         encoding="utf-8",
     )
     subprocess.run([
@@ -367,7 +377,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
     ], check=True)
 
     return [{
-        "provider": item.get("provider", "Wikimedia Commons"),
+        "provider": item["provider"],
         "source_title": item["title"],
         "page_url": item["page_url"],
         "author": item["artist"],
@@ -375,5 +385,6 @@ def build_visual_video(duration, target, title, research, temp_dir):
         "license_url": item["license_url"],
         "search_query": item["search_query"],
         "scene_label": item["scene_label"],
+        "script_text": item["script_text"],
         "relevance_score": item["relevance_score"],
     } for item in selected]
