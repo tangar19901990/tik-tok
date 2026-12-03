@@ -106,7 +106,29 @@ def _stamp(sec):
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 
-def write_ass(events, text, duration, target):
+def _hook_lines(value, width=14):
+    words, lines, current = str(value or "").split(), [], ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if current and len(candidate) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines[:3]
+
+
+def _hook_dialogue(hook):
+    text = "\\N".join(_hook_lines(hook)).upper()
+    text = text.replace("{", "(").replace("}", ")")
+    tags = ("{\\an5\\pos(540,600)\\fs104\\bord10\\shad0"
+            "\\fscx72\\fscy72\\t(0,150,\\fscx100\\fscy100)\\fad(0,120)}")
+    return f"Dialogue: 1,{_stamp(0.0)},{_stamp(1.2)},Cap,,0,0,0,,{tags}{text}"
+
+
+def write_ass(events, text, duration, target, hook=None):
     words = restore_punctuation(words_from_events(events, text, duration), text)
     chunks = group_words(words)
     header = (
@@ -117,8 +139,8 @@ def write_ass(events, text, duration, target):
         "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
         "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Cap,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
-        "-1,0,0,0,100,100,0,0,1,7,2,2,40,40,330,1\n\n"
+        "Style: Cap,DejaVu Sans,96,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+        "-1,0,0,0,100,100,0,0,1,9,0,2,90,150,620,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
         "MarginV, Effect, Text\n"
     )
@@ -145,5 +167,5 @@ def write_ass(events, text, duration, target):
             lines.append(
                 f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
             )
-    target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    if hook:\n        lines.insert(0, _hook_dialogue(hook))\n    target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
     return len(chunks)
