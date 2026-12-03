@@ -54,8 +54,8 @@ def _call(model, user_text, api_key):
 
 def _parse(text):
     text = str(text or "").strip().lstrip("\ufeff")
-    text = re.sub(r"^\s*\x60\x60\x60(?:json )?\s*", "", text, flags=re.I)
-    text = re.sub(r"\s*\x60\x60\x60\\s*$", "", text)
+    text = re.sub(r"^\s*\x60\x60\x60(?:json)?\s*", "", text, flags=re.I)
+    text = re.sub(r"\s*\x60\x60\x60\s*$", "", text)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         preview = re.sub(r"\s+", " ", text)[:180]
