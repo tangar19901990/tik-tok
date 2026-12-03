@@ -1,167 +1,167 @@
 import json
+import os
 import re
 import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-API = "https://commons.wikimedia.org/w/api.php"
-USER_AGENT = "GT-AI-Content-Factory/1.1 (automated short-video visual research)"
+API = "https://api.pexels.com/videos/search"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 SEARCHES = {
     "agent": [
-        ("robot artificial intelligence", "ШІ-АГЕНТИ"),
-        ("computer data center server", "АВТОМАТИЗАЦІЯ"),
+        ("humanoid robot technology", "ШІ-АГЕНТИ"),
+        ("data center server room", "АВТОМАТИЗАЦІЯ"),
         ("robotics laboratory", "ЯК ЦЕ ПРАЦЮЄ"),
         ("artificial intelligence computer", "ЩО ЦЕ ЗМІНЮЄ"),
     ],
     "models": [
-        ("artificial intelligence computer", "НОВА МОДЕЛЬ ШІ"),
-        ("neural network visualization", "НЕЙРОМЕРЕЖА"),
-        ("computer server data center", "ОБЧИСЛЕННЯ"),
+        ("artificial intelligence technology", "НОВА МОДЕЛЬ ШІ"),
+        ("computer neural network", "НЕЙРОМЕРЕЖА"),
+        ("data center server room", "ОБЧИСЛЕННЯ"),
         ("scientist computer laboratory", "ДОСЛІДЖЕННЯ"),
     ],
     "video": [
-        ("digital video camera production", "ГЕНЕРАЦІЯ ВІДЕО"),
-        ("computer generated imagery", "ЦИФРОВІ СВІТИ"),
+        ("cinematic video production camera", "ГЕНЕРАЦІЯ ВІДЕО"),
+        ("virtual reality technology", "ЦИФРОВІ СВІТИ"),
         ("motion capture studio", "РУХ І АНІМАЦІЯ"),
-        ("artificial intelligence image generation", "ТВОРЧІ МОЖЛИВОСТІ"),
+        ("digital art technology", "ТВОРЧІ МОЖЛИВОСТІ"),
     ],
     "security": [
-        ("cybersecurity computer security", "ЦИФРОВА БЕЗПЕКА"),
-        ("computer server data center", "ЗАХИСТ ДАНИХ"),
-        ("computer network cables", "МЕРЕЖЕВА ІНФРАСТРУКТУРА"),
-        ("biometric security authentication", "ПЕРЕВІРКА ДОСТУПУ"),
+        ("cybersecurity computer server", "ЦИФРОВА БЕЗПЕКА"),
+        ("data center server room", "ЗАХИСТ ДАНИХ"),
+        ("computer network technology", "МЕРЕЖЕВА ІНФРАСТРУКТУРА"),
+        ("biometric security technology", "ПЕРЕВІРКА ДОСТУПУ"),
     ],
     "robotics": [
-        ("industrial robot arm", "РОБОТИ ВЖЕ ПРАЦЮЮТЬ"),
-        ("humanoid robot", "ГУМАНОЇДНІ РОБОТИ"),
-        ("robotics laboratory", "РОЗРОБКА"),
+        ("industrial robot arm factory", "РОБОТИ ВЖЕ ПРАЦЮЮТЬ"),
+        ("humanoid robot technology", "ГУМАНОЇДНІ РОБОТИ"),
+        ("robotics research laboratory", "РОЗРОБКА"),
         ("autonomous vehicle technology", "АВТОНОМНІ СИСТЕМИ"),
     ],
     "chips": [
-        ("semiconductor microchip", "НОВІ ЧИПИ"),
-        ("semiconductor wafer", "ВИРОБНИЦТВО"),
-        ("computer processor", "ОБЧИСЛЮВАЛЬНА ПОТУЖНІСТЬ"),
-        ("data center server", "ІНФРАСТРУКТУРА ШІ"),
+        ("semiconductor chip manufacturing", "НОВІ ЧИПИ"),
+        ("microchip processor macro", "МІКРОСХЕМИ"),
+        ("computer processor technology", "ОБЧИСЛЮВАЛЬНА ПОТУЖНІСТЬ"),
+        ("data center server room", "ІНФРАСТРУКТУРА ШІ"),
     ],
     "research": [
         ("artificial intelligence research laboratory", "ДОСЛІДЖЕННЯ ШІ"),
         ("scientist computer laboratory", "НАУКОВЦІ"),
-        ("neural network computer", "НЕЙРОМЕРЕЖІ"),
-        ("computer data visualization", "РЕЗУЛЬТАТИ"),
+        ("computer neural network technology", "НЕЙРОМЕРЕЖІ"),
+        ("data visualization technology", "РЕЗУЛЬТАТИ"),
     ],
     "general": [
-        ("artificial intelligence computer technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
-        ("robot artificial intelligence", "РОБОТИ"),
-        ("computer data center", "ТЕХНОЛОГІЧНА ІНФРАСТРУКТУРА"),
+        ("artificial intelligence technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
+        ("robot technology cinematic", "РОБОТИ"),
+        ("data center server room", "ТЕХНОЛОГІЧНА ІНФРАСТРУКТУРА"),
         ("digital technology laboratory", "НОВІ РІШЕННЯ"),
     ],
 }
 
+
 def clean_text(value):
-    return re.sub(r"\s+", " ", str(value or "")).strip()
+    return re.sub(r"\\s+", " ", str(value or "")).strip()
 
-def commons_search(query):
-    params = {
-        "action": "query",
-        "generator": "search",
-        "gsrsearch": query,
-        "gsrnamespace": 6,
-        "gsrlimit": 8,
-        "prop": "imageinfo",
-        "iiprop": "url|extmetadata",
-        "iiurlwidth": 1200,
-        "format": "json",
-    }
-    url = API + "?" + urllib.parse.urlencode(params)
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=25) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    pages = list(data.get("query", {}).get("pages", {}).values())
-    pages.sort(key=lambda p: p.get("index", 9999))
-    results = []
-    for page in pages:
-        info = (page.get("imageinfo") or [{}])[0]
-        image_url = info.get("thumburl") or info.get("url")
-        mime = info.get("mime", "")
-        # Some Commons search responses omit MIME; accept known image extensions.
-        image_path = urllib.parse.urlparse(image_url or "").path.lower()
-        known_image = image_path.endswith((".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"))
-        if not image_url or (mime and not mime.startswith("image/")) or (not mime and not known_image):
-            continue
-        meta = info.get("extmetadata", {})
-        license_name = meta.get("LicenseShortName", {}).get("value", "License details")
-        artist = meta.get("Artist", {}).get("value", "Unknown author")
-        artist = re.sub(r"<[^>]+>", "", artist)
-        results.append({
-            "title": page.get("title", ""),
-            "url": image_url,
-            "page_url": info.get("descriptionurl", ""),
-            "license": re.sub(r"<[^>]+>", "", license_name),
-            "artist": clean_text(artist)[:220],
-        })
-    return results
 
-def download_image(url, target):
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def pexels_search(query, api_key):
+    params = urllib.parse.urlencode({"query": query, "per_page": 15})
+    request = urllib.request.Request(
+        API + "?" + params,
+        headers={"Authorization": api_key, "User-Agent": "GT-AI-Content-Factory/2.0"},
+    )
     with urllib.request.urlopen(request, timeout=30) as response:
+        data = json.loads(response.read().decode("utf-8"))
+
+    videos = []
+    for video in data.get("videos", []):
+        files = [
+            f for f in video.get("video_files", [])
+            if f.get("link") and f.get("width", 0) >= 720 and f.get("height", 0) >= 720
+        ]
+        if not files:
+            continue
+        # Prefer the highest-resolution MP4 rendition without selecting huge originals.
+        mp4s = [f for f in files if f.get("file_type") == "video/mp4"] or files
+        chosen = sorted(mp4s, key=lambda f: (f.get("width", 0) * f.get("height", 0), f.get("width", 0)))[-1]
+        videos.append({
+            "id": video.get("id"),
+            "url": chosen["link"],
+            "page_url": video.get("url", ""),
+            "photographer": video.get("user", {}).get("name", "Pexels contributor"),
+            "duration": video.get("duration", 0),
+            "width": chosen.get("width", 0),
+            "height": chosen.get("height", 0),
+        })
+    return videos
+
+
+def download_video(url, target):
+    request = urllib.request.Request(url, headers={"User-Agent": "GT-AI-Content-Factory/2.0"})
+    with urllib.request.urlopen(request, timeout=60) as response:
         data = response.read()
-    if len(data) < 12000:
-        raise ValueError("Image file is unexpectedly small")
+    if len(data) < 100_000:
+        raise ValueError("Stock video file is unexpectedly small")
     target.write_bytes(data)
 
+
 def build_visual_video(duration, target, title, research, temp_dir):
+    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "Missing PEXELS_API_KEY. Add a free Pexels API key as the GitHub Actions secret PEXELS_API_KEY."
+        )
+
     category = (research or {}).get("category", "general")
     searches = SEARCHES.get(category, SEARCHES["general"])
-    image_dir = Path(temp_dir) / "visuals"
-    image_dir.mkdir(parents=True, exist_ok=True)
+    media_dir = Path(temp_dir) / "stock-video"
+    media_dir.mkdir(parents=True, exist_ok=True)
     selected = []
     seen = set()
 
     for query, label in searches:
         try:
-            candidates = commons_search(query)
+            candidates = pexels_search(query, api_key)
         except Exception as exc:
-            print(f"Wikimedia search unavailable for '{query}': {exc}")
+            print(f"Pexels search unavailable for '{query}': {exc}")
             continue
+        # Prefer clips long enough for a scene and avoid duplicate source clips.
+        candidates.sort(key=lambda v: (v["duration"] >= 5, v["width"] * v["height"]), reverse=True)
         for candidate in candidates:
-            if candidate["page_url"] in seen:
+            if candidate["id"] in seen:
                 continue
-            seen.add(candidate["page_url"])
-            path = image_dir / f"scene-{len(selected)+1}.jpg"
+            seen.add(candidate["id"])
+            path = media_dir / f"source-{len(selected)+1}.mp4"
             try:
-                download_image(candidate["url"], path)
+                download_video(candidate["url"], path)
             except Exception as exc:
-                print(f"Image download skipped: {exc}")
+                print(f"Stock video download skipped: {exc}")
                 continue
             candidate["local_path"] = str(path)
             candidate["scene_label"] = label
+            candidate["search_query"] = query
             selected.append(candidate)
             break
         if len(selected) >= 4:
             break
 
     if not selected:
-        raise RuntimeError("No usable Wikimedia Commons images were found; refusing to render another static AI title card.")
+        raise RuntimeError("Pexels returned no usable stock videos. No static placeholder will be generated.")
 
     segment = duration / len(selected)
     clip_paths = []
     for index, item in enumerate(selected):
-        clip = image_dir / f"clip-{index+1}.mp4"
-        caption_file = image_dir / f"caption-{index+1}.txt"
+        clip = media_dir / f"scene-{index+1}.mp4"
+        caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
-        caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
+        caption_path = str(caption_file.resolve()).replace("\\\\", "/").replace(":", "\\:")
         frames = max(1, round(segment * 30))
         fade_out_start = max(0, segment - 0.28)
         filters = (
             "scale=1080:1920:force_original_aspect_ratio=increase,"
-            "crop=1080:1920,"
-            "zoompan=z='min(zoom+0.0011,1.13)':"
-            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            "d=1:s=1080x1920:fps=30,"
-            "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.64:t=fill,"
+            "crop=1080:1920,fps=30,"
+            "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
             "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
             "shadowcolor=black:shadowx=2:shadowy=2,"
@@ -171,30 +171,31 @@ def build_visual_video(duration, target, title, research, temp_dir):
             "format=yuv420p"
         )
         command = [
-            "ffmpeg", "-y", "-loop", "1", "-framerate", "30",
-            "-i", item["local_path"], "-t", f"{segment:.3f}",
-            "-vf", filters, "-frames:v", str(frames),
+            "ffmpeg", "-y", "-stream_loop", "-1", "-i", item["local_path"],
+            "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
             "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-            str(clip),
+            "-pix_fmt", "yuv420p", str(clip),
         ]
         subprocess.run(command, check=True)
         clip_paths.append(clip)
 
-    concat_file = image_dir / "concat.txt"
+    concat_file = media_dir / "concat.txt"
     concat_file.write_text(
-        "".join(f"file '{path.as_posix()}'\n" for path in clip_paths),
-        encoding="utf-8"
+        "".join(f"file '{path.as_posix()}'\\n" for path in clip_paths),
+        encoding="utf-8",
     )
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
         "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        "-pix_fmt", "yuv420p", str(target)
+        "-pix_fmt", "yuv420p", str(target),
     ], check=True)
 
     return [{
-        "title": item["title"],
+        "provider": "Pexels",
+        "video_id": item["id"],
         "page_url": item["page_url"],
-        "license": item["license"],
-        "artist": item["artist"],
+        "photographer": item["photographer"],
+        "search_query": item["search_query"],
         "scene_label": item["scene_label"],
+        "source_resolution": f'{item["width"]}x{item["height"]}',
     } for item in selected]
