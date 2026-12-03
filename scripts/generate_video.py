@@ -49,8 +49,8 @@ def make_script(topic):
         raise RuntimeError("Script rejected: fewer than 3 factual story beats.")
     script = " ".join(clean_text(part) for part in [topic["hook"], *points, topic["ending"]])
     words = re.findall(r"\b[\w’'-]+\b", script, flags=re.UNICODE)
-    if len(words) < 45:
-        raise RuntimeError(f"Script rejected: only {len(words)} words; at least 45 are required.")
+    if len(words) < 40 or len(words) > 100:
+        raise RuntimeError(f"Script rejected: {len(words)} words; expected 40–100.")
     return script
 
 
@@ -60,7 +60,7 @@ def create_voice(text, target):
 
     async def save():
         communicate = edge_tts.Communicate(
-            text, VOICE, rate="+4%", volume="+0%", boundary="WordBoundary"
+            text, VOICE, rate="-8%", volume="+0%", boundary="WordBoundary"
         )
         with open(target, "wb") as audio_file:
             async for chunk in communicate.stream():
@@ -120,6 +120,28 @@ def make_motion_background(duration, target, headline):
         str(target),
     ])
 
+def validate_final_video(path):
+    """Reject malformed renders before the artifact is uploaded."""
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    data = json.loads(probe.stdout)
+    streams = data.get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
+    duration = float((data.get("format") or {}).get("duration", 0))
+    if not video or not audio:
+        raise RuntimeError("Final video rejected: missing video or audio stream.")
+    if (video.get("width"), video.get("height")) != (1080, 1920):
+        raise RuntimeError(f"Final video rejected: expected 1080x1920, got {video.get('width')}x{video.get('height')}.")
+    if not 25 <= duration <= 50:
+        raise RuntimeError(f"Final video rejected: duration {duration:.1f}s is outside 25–50s.")
+    if path.stat().st_size < 500_000:
+        raise RuntimeError("Final video rejected: output file is unexpectedly small.")
+    print(f"Final quality check passed: {duration:.1f}s, 1080x1920, video+audio streams")
+
+
 def main():
     OUTPUT.mkdir(exist_ok=True)
     TEMP.mkdir(exist_ok=True)
@@ -132,12 +154,12 @@ def main():
     background = TEMP / "motion-background.mp4"
     events = create_voice(script, audio)
     duration = get_duration(audio)
-    if duration < 18 or duration > 65:
-        raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside 18–65s.")
+    if duration < 25 or duration > 50:
+        raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside the 25–50s safety range for a 30–45s target.")
     write_ass(events, script, duration, subtitles)
     research = topic.get('research', {})
     try:
-        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
+        visual_sources = build_visual_video(duration, background, topic["title"], research, TEMP, [topic["hook"], *topic["points"], topic["ending"]])
     except Exception as exc:
         print(f"Stock footage unavailable ({exc}); using generated motion graphics")
         make_motion_background(duration, background, topic['title'])
@@ -169,6 +191,7 @@ def main():
         "-shortest", "-movflags", "+faststart", str(output_file),
     ]
     run(command)
+    validate_final_video(output_file)
 
     research = topic.get("research", {})
     metadata = {
@@ -176,6 +199,8 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
+        "voice_rate": "-8%",
+        "target_duration_seconds": "30–45",
         "visual_style": (
             "generated animated motion graphics fallback with word-synced captions"
             if visual_sources and visual_sources[0].get("provider") == "generated motion graphics"
