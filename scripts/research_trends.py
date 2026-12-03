@@ -3,6 +3,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -80,27 +81,55 @@ def classify(text):
             return category
     return "general"
 
+def translate_to_ukrainian(value):
+    """Translate source text without a paid API; fail closed if translation is unavailable."""
+    value = clean(value)
+    if not value:
+        return ""
+    translated = []
+    # Keep requests short and avoid overloading the public translation endpoint.
+    chunks = [value[i:i + 850] for i in range(0, len(value), 850)]
+    for chunk in chunks:
+        params = urllib.parse.urlencode({
+            "client": "gtx", "sl": "auto", "tl": "uk", "dt": "t", "q": chunk
+        })
+        request = urllib.request.Request(
+            "https://translate.googleapis.com/translate_a/single?" + params,
+            headers={"User-Agent": USER_AGENT},
+        )
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        translated.append("".join(part[0] for part in data[0] if part and part[0]))
+    return clean(" ".join(translated))
+
+
 def make_ukrainian_brief(item, category):
     original_title = clean(item.get("title", ""))
     summary = clean(item.get("summary", ""))
-    # Only read a feed summary aloud when it is already predominantly Cyrillic.
-    cyrillic = len(re.findall(r"[А-Яа-яІіЇїЄєҐґ]", summary))
-    latin = len(re.findall(r"[A-Za-z]", summary))
-    usable_summary = summary if summary and cyrillic >= max(12, latin * 0.35) else ""
+    if len(summary) < 180:
+        return None
 
-    title = original_title[:110] if original_title else "Нове повідомлення зі світу технологій"
-    hook = f"Сьогодні розбираємо конкретну новину від {item['source']}."
-    points = [f"Заголовок першоджерела: {title}."]
-    if usable_summary:
-        points.append(f"У короткому описі джерело зазначає: {usable_summary[:420]}")
-    else:
-        points.append("У стрічці джерела доступний заголовок, але немає достатнього українськомовного опису для точного переказу.")
-    points.append("Тому не домислюємо характеристики чи результати: повні деталі перевіряються в оригінальній публікації.")
+    ukrainian_title = translate_to_ukrainian(original_title)
+    ukrainian_summary = translate_to_ukrainian(summary)
+    cyrillic = len(re.findall(r"[А-Яа-яІіЇїЄєҐґ]", ukrainian_summary))
+    if len(ukrainian_summary) < 180 or cyrillic < 80:
+        return None
+
+    # Split translated source material into factual, source-derived beats.
+    sentences = [clean(part) for part in re.split(r"(?<=[.!?])\\s+", ukrainian_summary) if len(clean(part)) >= 35]
+    if len(sentences) < 3:
+        sentences = [clean(ukrainian_summary[i:i + 220]) for i in range(0, len(ukrainian_summary), 220)]
+        sentences = [part for part in sentences if len(part) >= 50]
+    if len(sentences) < 3:
+        return None
+
+    title = ukrainian_title[:110] if ukrainian_title else original_title[:110]
+    points = sentences[:5]
     return {
         "title": title,
-        "hook": hook,
+        "hook": f"У світі технологій з'явилася новина: {title}. Розбираємо, що саме повідомляє джерело.",
         "points": points,
-        "ending": "Посилання на першоджерело збережене в описі випуску. Стежимо за підтвердженими новинами."
+        "ending": "Це дані з першоджерела. Деталі та контекст перевіряйте за посиланням у описі."
     }
 
 def main():
@@ -128,10 +157,24 @@ def main():
             text = (item["title"] + " " + item["summary"]).lower()
             hits = sum(1 for terms in KEYWORDS.values() if any(term in text for term in terms))
             return item["source_weight"] * 2 + hits * 3 - age / 36
-        selected = max(candidates, key=score)
-        category = classify(selected["title"] + " " + selected["summary"])
-        result = {
-            **make_ukrainian_brief(selected, category),
+        selected = None
+        brief = None
+        for candidate in sorted(candidates, key=score, reverse=True):
+            candidate_category = classify(candidate["title"] + " " + candidate["summary"])
+            try:
+                candidate_brief = make_ukrainian_brief(candidate, candidate_category)
+            except Exception as exc:
+                print(f"Source translation unavailable for '{candidate['title']}': {exc}")
+                continue
+            if candidate_brief:
+                selected, brief = candidate, candidate_brief
+                category = candidate_category
+                break
+            print(f"News item rejected: insufficient source detail: {candidate['title']}")
+
+        if selected:
+            result = {
+            **brief,
             "research_mode": "rss_news", "category": category,
             "source": selected["source"], "source_url": selected["url"],
             "source_title_original": selected["title"],
@@ -140,14 +183,14 @@ def main():
             "candidate_count": len(candidates), "feed_status": feed_status,
             "editor_note": "Це коротка українська підводка до новини, а не повний переказ статті. Перевір першоджерело перед публікацією."
         }
-        print(f"Selected fresh item: {selected['title']} ({selected['source']})")
-    else:
-        result = {
-            "research_mode": "curated_fallback", "feed_status": feed_status,
-            "researched_at": now.isoformat(),
-            "editor_note": "За останні 7 днів не знайдено придатних свіжих публікацій. Використовується резервна добірка тем."
-        }
-        print("No fresh RSS items found; using curated topic fallback.")
+            print(f"Selected fresh item: {selected['title']} ({selected['source']})")
+        else:
+            result = {
+                "research_mode": "curated_fallback", "feed_status": feed_status,
+                "researched_at": now.isoformat(),
+                "editor_note": "За останні 7 днів не знайдено достатньо змістовних новин. Використовується резервна добірка тем."
+            }
+            print("No sufficiently detailed RSS items found; using curated topic fallback.")
     target = OUTPUT / "trend_of_day.json"
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Research saved: {target}")
