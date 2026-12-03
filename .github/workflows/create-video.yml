@@ -4,20 +4,23 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "15 8 * * *"
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: create-video-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   create-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
@@ -26,8 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
 
-      - name: Install Python packages
-        run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt
 
       - name: Research current AI and technology news
         run: python scripts/research_trends.py
@@ -36,10 +38,10 @@ jobs:
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MUSIC_VOLUME: "0.14"
         run: python scripts/generate_video.py
 
       - name: Send to Telegram
-        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
