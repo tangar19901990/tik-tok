@@ -1,6 +1,14 @@
-# tik-tok — Ukrainian AI Content Factory
+# tik-tok — Ukrainian AI & Technology Content Factory
 
 A cloud prototype that creates one vertical Ukrainian short video per run, without paid video APIs or API keys.
+
+## Channel focus
+
+The channel covers practical AI and technology:
+- AI agents and automation
+- AI tools and productivity
+- deepfakes and digital safety
+- privacy, local AI and useful technology explainers
 
 ## What it does
 
@@ -21,21 +29,19 @@ The workflow can be started manually or runs daily at 08:15 UTC.
 4. Wait for the run to finish successfully.
 5. Open the run, scroll to **Artifacts**, and download the MP4.
 
-On iPhone, save the downloaded MP4 to Photos.
-
-Artifacts are kept for 7 days. The daily schedule consumes GitHub Actions minutes.
+On iPhone, save the downloaded MP4 to Photos. Artifacts are kept for 7 days. The daily schedule consumes GitHub Actions minutes.
 
 ## Current limits
 
 - No Pexels key or other video API key is needed.
 - Visuals are original animated graphic backgrounds, not real-world stock footage or AI-generated filmed scenes.
-- Topics are prepared templates; trend research and dynamic AI script generation are not implemented yet.
+- Topics are curated templates; live trend research and dynamic AI script generation are not implemented yet.
 - Ukrainian network voice synthesis requires internet access and depends on Edge TTS availability and terms.
 - This prototype generates videos but does not publish them to TikTok. Public posting requires a supported publishing integration and user authorization.
 
 ## Project structure
 
 - `.github/workflows/create-video.yml` — scheduled/manual cloud workflow
-- `config/topics.json` — Ukrainian topic templates
+- `config/topics.json` — Ukrainian AI and technology topic templates
 - `scripts/generate_video.py` — voice, animation, subtitles and rendering
 - `requirements.txt` — Python dependencies
