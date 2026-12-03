@@ -168,6 +168,9 @@ def candidate_relevance(candidate, terms):
 def build_visual_video(duration, target, title, research, temp_dir):
     category = (research or {}).get("category", "general")
     searches = SEARCHES.get(category, SEARCHES["general"])
+    source_title = (research or {}).get("source_title_original", "")
+    if source_title:
+        searches = [(source_title[:140], "ГОЛОВНЕ З ПЕРШОДЖЕРЕЛА")] + searches
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
     relevance_terms = topic_terms(title, research, category)
@@ -185,7 +188,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
                 continue
             seen.add(candidate["page_url"])
             relevance = candidate_relevance(candidate, relevance_terms)
-            if relevance < 1:
+            if relevance < 2:
                 print(f"Commons video rejected as unrelated: {candidate['title']}")
                 continue
             path = media_dir / f"source-{len(selected)+1}{Path(urllib.parse.urlparse(candidate['url']).path).suffix or '.video'}"
@@ -208,10 +211,10 @@ def build_visual_video(duration, target, title, research, temp_dir):
         if len(selected) >= 4:
             break
 
-    if not selected:
+    if len(selected) < 3:
         raise RuntimeError(
-            "Wikimedia Commons returned no relevant usable openly licensed videos. "
-            "No static placeholder will be generated."
+            f"Only {len(selected)} distinct relevant licensed video clips were found; "
+            "at least 3 are required. Refusing to stretch or repeat weak footage."
         )
 
     segment = duration / len(selected)
