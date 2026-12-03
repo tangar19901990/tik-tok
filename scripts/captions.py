@@ -167,5 +167,7 @@ def write_ass(events, text, duration, target, hook=None):
             lines.append(
                 f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
             )
-    if hook:\n        lines.insert(0, _hook_dialogue(hook))\n    target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    if hook:
+        lines.insert(0, _hook_dialogue(hook))
+    target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
     return len(chunks)
