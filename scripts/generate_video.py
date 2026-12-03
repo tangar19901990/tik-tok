@@ -40,7 +40,16 @@ def choose_topic():
 
 
 def make_script(topic):
-    return " ".join(clean_text(part) for part in [topic["hook"], *topic["points"], topic["ending"]])
+    points = topic.get("points") or []
+    if len(points) < 3:
+        raise RuntimeError("Script rejected: fewer than 3 factual story beats.")
+    script = " ".join(clean_text(part) for part in [topic["hook"], *points, topic["ending"]])
+    words = re.findall(r"\\b[\\w’'-]+\\b", script, flags=re.UNICODE)
+    if len(words) < 45:
+        raise RuntimeError(f"Script rejected: only {len(words)} words; at least 45 are required.")
+    if "інформації недостатньо" in script.lower() or "немає достатньо" in script.lower():
+        raise RuntimeError("Script rejected: source does not contain enough verified detail.")
+    return script
 
 
 def create_voice(text, target):
@@ -142,6 +151,11 @@ def main():
         "FontSize=19,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
         "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=230'"
     )
+    if not visual_sources or len(visual_sources) < 3:
+        raise RuntimeError("Quality gate failed: fewer than 3 distinct video sources.")
+    if duration < 18 or duration > 65:
+        raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside 18–65s.")
+
     run([
         "ffmpeg", "-y", "-i", str(background), "-i", str(audio),
         "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
