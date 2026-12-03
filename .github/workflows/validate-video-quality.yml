@@ -1,0 +1,27 @@
+name: Validate video quality refactor
+
+on:
+  push:
+    branches:
+      - "fix/video-quality-*"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile video pipeline
+        run: python -m py_compile scripts/research_trends.py scripts/visuals.py scripts/generate_video.py
+      - name: Validate JSON configuration
+        run: |
+          python -m json.tool config/feeds.json > /dev/null
+          python -m json.tool config/topics.json > /dev/null
