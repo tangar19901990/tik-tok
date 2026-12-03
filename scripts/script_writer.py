@@ -9,8 +9,10 @@ import re
 import urllib.request
 
 API_URL = "https://api.anthropic.com/v1/messages"
-MODELS = [m for m in (os.environ.get("ANTHROPIC_MODEL", "").strip(),
-                      "claude-sonnet-5-5", "claude-haiku-5-5") if m]
+MODELS = list(dict.fromkeys(
+    m for m in (os.environ.get("ANTHROPIC_MODEL", "").strip(),
+                "claude-sonnet-5-5", "claude-haiku-5-5") if m
+))
 
 SYSTEM = """Ти сценарист коротких вертикальних відео про ШІ та технології для української аудиторії.
 Пиши за новиною, яку дає користувач. Правила:
@@ -49,13 +51,13 @@ def _parse(text):
     hook = str(data["hook"]).strip()
     ending = str(data["ending"]).strip()
     points = [str(p).strip() for p in data["points"] if str(p).strip()]
-    if not hook or not ending or not 2 <= len(points) <= 4:
-        raise ValueError("wrong structure")
+    if not hook or not ending or len(points) != 3:
+        raise ValueError("expected hook, exactly 3 points, and ending")
     words = len(" ".join([hook, *points, ending]).split())
     if not 60 <= words <= 100:
         raise ValueError(f"bad length: {words} words")
-    if re.search(r"[A-Za-z]{2,}", " ".join([hook, *points, ending])):
-        raise ValueError("Latin letters in text")
+    # Do not discard a useful script merely because a product/company name
+    # remains in Latin characters; Ukrainian narration can pronounce names.
     return {"hook": hook, "points": points, "ending": ending}
 
 
@@ -70,17 +72,19 @@ def write_script(research):
     )
     problem = ""
     for attempt in range(2):
-        prompt = user_text + (f"\n\nПопередня спроба відхилена: {problem}. Виправ." if problem else "")
+        prompt = user_text + (f"\n\nПопередня спроба відхилена: {problem}. Виправ формат і вимоги." if problem else "")
         for model in MODELS:
             try:
-                return _parse(_call(model, prompt, api_key))
+                result = _parse(_call(model, prompt, api_key))
+                print(f"Claude script: success with {model}")
+                return result
             except (ValueError, KeyError, json.JSONDecodeError) as exc:
                 problem = str(exc)
-                break  # content problem: retry with feedback on the same pass
-            except Exception as exc:  # network/auth/model error: try next model
+                print(f"Claude script: {model} response rejected: {exc}")
+            except Exception as exc:  # network/auth/model error: try the next model
+                problem = str(exc)
                 print(f"Claude script: {model} failed: {exc}")
-        else:
-            return None
+    print(f"Claude script unavailable after retries: {problem}")
     return None
 
 
