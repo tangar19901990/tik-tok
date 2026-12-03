@@ -122,17 +122,19 @@ def write_ass(events, text, duration, target):
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
         "MarginV, Effect, Text\n"
     )
+    spans = []
+    for ci, chunk in enumerate(chunks):
+        next_start = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else duration
+        spans.append(min(max(chunk[-1][2], chunk[-1][1] + 0.15), next_start))
+
     lines = []
     for ci, chunk in enumerate(chunks):
-        chunk_end = chunk[-1][2]
-        next_start = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else duration
-        chunk_end = min(max(chunk_end, chunk[-1][1] + 0.15), next_start)
+        chunk_end = spans[ci]
         for wi, (_, start, _) in enumerate(chunk):
-            end = chunk[wi + 1][1] if wi + 1 < len(chunk) else chunk_end
             if wi == 0 and ci > 0:
-                start = min(start, chunks[ci - 1][-1][2])
-            if end - start < 0.04:
-                continue
+                start = spans[ci - 1]
+            end = chunk[wi + 1][1] if wi + 1 < len(chunk) else chunk_end
+            end = max(end, start + 0.04)
             parts = []
             for wj, (w, _, _) in enumerate(chunk):
                 w = w.replace("{", "(").replace("}", ")")

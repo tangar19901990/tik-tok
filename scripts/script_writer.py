@@ -71,14 +71,15 @@ def write_script(research):
         prompt = user_text + (f"\n\nПопередня спроба відхилена: {problem}. Виправ." if problem else "")
         for model in MODELS:
             try:
-                return _parse(_call(model, prompt, api_key))
+                result = _parse(_call(model, prompt, api_key))
+                print(f"Claude script: success with {model}")
+                return result
             except (ValueError, KeyError, json.JSONDecodeError) as exc:
                 problem = str(exc)
-                break  # content problem: retry with feedback on the same pass
+                print(f"Claude script: {model} rejected: {exc}")
+                continue  # try the next configured model
             except Exception as exc:  # network/auth/model error: try next model
                 print(f"Claude script: {model} failed: {exc}")
-        else:
-            return None
     return None
 
 
