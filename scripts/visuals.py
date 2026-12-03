@@ -83,6 +83,16 @@ def clean_text(value):
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
+def hook_lines(value, width=12):
+    lines = []
+    for word in clean_text(value).split():
+        if not lines or len(lines[-1]) + 1 + len(word) > width:
+            lines.append(word)
+        else:
+            lines[-1] += " " + word
+    return lines[:3]
+
+
 def commons_search(query):
     params = {
         "action": "query",
@@ -339,7 +349,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = ff_path(caption_file)
         hook_file = media_dir / "hook.txt"
-        hook_file.write_text(hook, encoding="utf-8")
+        hook_file.write_text("\n".join(hook_lines(hook)), encoding="utf-8")
         hook_path = ff_path(hook_file)
         zoom = (f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
                 else f"max(1.10-{step:.6f}*on,1.0)")
@@ -357,6 +367,9 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
             "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=1620:2880,fps=30,"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
+            "drawbox=x=0:y=0:w=1080:h=1920:color=0x070D1C@0.58:t=fill:enable='between(t,0,0.18)',"
+            f"drawtext=fontfile={FONT}:text='GT  •  AI':fontsize=54:fontcolor=0xF5C518:"
+            "x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,0.18)',"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
             + hook_overlay
             + f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
