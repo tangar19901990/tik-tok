@@ -1,6 +1,6 @@
 # tik-tok — Ukrainian AI & Technology Content Factory
 
-A cloud prototype that creates one vertical Ukrainian short video per run, using free Pexels stock footage and Edge TTS.
+A cloud prototype that creates one vertical Ukrainian short video per run, using openly licensed video files from Wikimedia Commons and Edge TTS.
 
 ## Channel focus
 
@@ -11,20 +11,13 @@ Practical AI and technology: AI agents, automation, AI tools, productivity, deep
 1. Checks public RSS feeds for recent AI and technology news.
 2. Selects a topic and records its original source.
 3. Creates Ukrainian voiceover with Edge TTS.
-4. Searches Pexels for four relevant real-world video clips.
+4. Searches Wikimedia Commons for relevant video files with reusable licenses (CC0, public domain, CC BY or CC BY-SA).
 5. Builds a 1080×1920 video with scene labels, transitions and Ukrainian subtitles.
-6. Saves the MP4 and source metadata as a GitHub Actions artifact.
+6. Saves the MP4 and source/author/license metadata as a GitHub Actions artifact.
 
-## One-time setup: free Pexels API key
+## No API key required
 
-The Pexels API is free within its published limits. A free API key is required so the workflow can automatically search and download stock footage.
-
-1. Create/sign in to a free account at https://www.pexels.com/api/
-2. Request a free API key.
-3. In this GitHub repository open **Settings → Secrets and variables → Actions**.
-4. Choose **New repository secret**.
-5. Name: `PEXELS_API_KEY`; value: paste the key from Pexels.
-6. Save. Do not paste the key into chat or commit it into repository files.
+The workflow uses Wikimedia Commons' public MediaWiki API anonymously. No Pexels account, API key, or GitHub secret is required. Availability and relevance of video clips depend on what Commons contains. The generator accepts selected reusable licenses and records attribution and license information in the output metadata.
 
 ## Run
 
@@ -36,8 +29,8 @@ Artifacts are kept for 7 days. The workflow can also run daily at 08:15 UTC.
 
 ## Current limits
 
-- Pexels stock footage is real video, not AI-generated footage. Clip relevance depends on the stock library search results.
-- Pexels API usage is subject to its free plan limits and terms.
+- Commons has a smaller and less consistently cinematic video library than commercial stock sites; some topics may not have enough suitable footage.
+- The workflow uses real existing footage, not AI-generated video. It does not guarantee that every clip depicts the exact news event.
 - RSS discovery is public technology-news discovery, not TikTok's internal trend data.
 - The script creates a short Ukrainian introduction and does not yet fully translate or fact-check the source article. Check the original source before publishing.
 - This prototype generates videos but does not publish them to TikTok. Public posting requires a supported publishing integration and user authorization.
