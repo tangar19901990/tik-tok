@@ -67,7 +67,7 @@ def commons_search(query):
     params = {
         "action": "query",
         "generator": "search",
-        "gsrsearch": f"filetype:bitmap {query}",
+        "gsrsearch": query,
         "gsrnamespace": 6,
         "gsrlimit": 8,
         "prop": "imageinfo",
@@ -86,7 +86,10 @@ def commons_search(query):
         info = (page.get("imageinfo") or [{}])[0]
         image_url = info.get("thumburl") or info.get("url")
         mime = info.get("mime", "")
-        if not image_url or mime not in ("image/jpeg", "image/png", "image/webp"):
+        # Some Commons search responses omit MIME; accept known image extensions.
+        image_path = urllib.parse.urlparse(image_url or "").path.lower()
+        known_image = image_path.endswith((".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"))
+        if not image_url or (mime and not mime.startswith("image/")) or (not mime and not known_image):
             continue
         meta = info.get("extmetadata", {})
         license_name = meta.get("LicenseShortName", {}).get("value", "License details")
