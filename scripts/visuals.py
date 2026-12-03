@@ -117,7 +117,7 @@ def commons_search(query):
         url = info.get("url", "")
         if not url.lower().split("?")[0].endswith(VIDEO_EXTENSIONS):
             continue
-        if info.get("height", 0) < 1080:
+        if info.get("height", 0) < 720:
             continue
         meta = info.get("extmetadata", {})
         license_name = clean_text(meta.get("LicenseShortName", {}).get("value", ""))
@@ -149,14 +149,20 @@ def commons_search(query):
 
 def _pick_variant(videos):
     """Pick the best Pixabay rendition: HD enough, not huge."""
+    choices = []
     for name in ("large", "medium", "small"):
         v = (videos or {}).get(name) or {}
-        if not v.get("url"):
+        if not v.get("url") or not (0 < v.get("size", 0) <= 80_000_000):
             continue
-        w, h = v.get("width", 0), v.get("height", 0)
-        if h >= 1440 and 0 < v.get("size", 0) <= 80_000_000:
-            return v
-    return None
+        h = v.get("height", 0)
+        if h >= 1080:
+            tier = 0 if h >= 1920 else 1
+        elif h >= 720:
+            tier = 2
+        else:
+            continue
+        choices.append((tier, -h, v))
+    return min(choices, key=lambda x: (x[0], x[1]))[2] if choices else None
 
 
 def pixabay_search(query):
@@ -166,10 +172,10 @@ def pixabay_search(query):
     params = {
         "key": key,
         "q": query[:100],
-        "video_type": "film",
+        "video_type": "all",
         "per_page": 100,
         "safesearch": "true",
-        "order": "popular",
+        "order": "latest",
     }
     request = urllib.request.Request(
         PIXABAY_API + "?" + urllib.parse.urlencode(params),
@@ -234,17 +240,18 @@ def topic_terms(title, research, category):
     return words | RELEVANCE_TERMS.get(category, RELEVANCE_TERMS["general"])
 
 
-def candidate_relevance(candidate, terms):
+ABSTRACT_TERMS = {"abstract", "neon", "particles", "render", "background", "hologram",
+                  "animation", "motion", "graphics", "digital", "futuristic"}
+
+
+def candidate_relevance(candidate, terms, query=""):
     filename = urllib.parse.unquote(candidate.get("title", "")).lower()
     filename_words = set(re.findall(r"[a-z]{3,}", filename))
     if filename_words & BLOCK_TAGS:
         return 0
-    matched = filename_words & terms
-    specific = matched - GENERIC_TERMS
-    # Generic technology words may rank a candidate, but cannot establish relevance.
-    if len(matched) < 2 or not specific:
-        return 0
-    return len(specific) * 3 + len(matched)
+    query_words = set(re.findall(r"[a-z]{3,}", (query or "").lower()))
+    matched = filename_words & (terms | query_words | ABSTRACT_TERMS)
+    return len(matched)
 
 
 SCENE_SECONDS = 4.5
@@ -279,6 +286,8 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     scene_count = max(3, min(9, round(duration / SCENE_SECONDS)))
 
     pools = []
+    query_report = []
+    rejection_counts = {"resolution": 0, "relevance": 0, "license": 0, "download": 0, "duration": 0}
     for query, label in searches:
         candidates = []
         for search in (pixabay_search, commons_search):
@@ -288,21 +297,23 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
                 candidates += search(query)
             except Exception as exc:
                 print(f"{search.__name__} unavailable for '{query}': {exc}")
+        query_report.append({"query": query, "candidates": len(candidates)})
         pools.append((query, label, iter(candidates)))
 
     selected = []
     seen = set()
-    min_distinct = max(8, (scene_count + 1) // 2)
+    target_unique = scene_count
     for _round in range(3):  # round-robin: one clip per query, then again
         for query, label, candidates in pools:
-            if len(selected) >= max(scene_count, min_distinct):
+            if len(selected) >= target_unique:
                 break
             for candidate in candidates:
                 if candidate["page_url"] in seen:
                     continue
                 seen.add(candidate["page_url"])
-                relevance = candidate_relevance(candidate, relevance_terms)
+                relevance = candidate_relevance(candidate, relevance_terms, query)
                 if relevance < 1:
+                    rejection_counts["relevance"] += 1
                     print(f"Video rejected as unrelated: {candidate['title']}")
                     continue
                 suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
@@ -311,8 +322,10 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
                     download_video(candidate["url"], path)
                     clip_length = video_duration(path)
                     if clip_length < 3:
+                        rejection_counts["duration"] += 1
                         raise ValueError("Video is shorter than 3 seconds")
                 except Exception as exc:
+                    rejection_counts["download"] += 1
                     print(f"Video skipped: {exc}")
                     path.unlink(missing_ok=True)
                     continue
@@ -326,14 +339,17 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
         if len(selected) >= scene_count:
             break
 
-    if len(selected) < min_distinct:
-        raise RuntimeError(
-            f"Only {len(selected)} relevant unique clips; need {min_distinct}. "
-            "Using graphical fallback instead of repeating footage."
-        )
-    print(f"Visuals: {len(selected)} unique clips for {scene_count} scenes")
+    unique_count = len(selected)
+    print(f"Visuals: {unique_count} relevant unique clips for {scene_count} scenes")
+    print("Visual rejection report: " + json.dumps(rejection_counts, ensure_ascii=False))
+    print("Visual query report: " + json.dumps(query_report, ensure_ascii=False))
 
-    segment = min(3.0, max(1.5, duration / min_distinct))
+    if unique_count == 0:
+        raise RuntimeError("No relevant stock clips; multi-scene motion graphics fallback required")
+
+    if unique_count < 8:
+        print(f"Visual degradation tier: {unique_count} unique clips; using available clips as accents")
+    segment = min(3.0, max(1.5, duration / max(scene_count, unique_count)))
     scene_count = max(1, int((duration + segment - 1e-6) // segment))
     segment = duration / scene_count
     frames = max(1, round(segment * 30))
@@ -351,8 +367,10 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
         hook_file = media_dir / "hook.txt"
         hook_file.write_text("\n".join(hook_lines(hook)), encoding="utf-8")
         hook_path = ff_path(hook_file)
-        zoom = (f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
-                else f"max(1.10-{step:.6f}*on,1.0)")
+        is_landscape_or_720 = item.get("height", 1080) < 1080 or not item.get("vertical", False)
+        zoom_limit = "1.06" if is_landscape_or_720 else "1.10"
+        zoom = (f"min(1+{step:.6f}*on,{zoom_limit})" if index % 2 == 0
+                else f"max({zoom_limit}-{step:.6f}*on,1.0)")
         fades = ""
         if index == 0:
             fades += "fade=t=in:st=0:d=0.3,"
@@ -364,8 +382,16 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
             "x=(w-text_w)/2:y=485:shadowcolor=black:shadowx=3:shadowy=3:enable='between(t,0,1.2)',"
         ) if index == 0 and hook else ""
         filters = (
-            "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
-            "crop=1620:2880,fps=30,"
+            (
+                "split[bg][fg];"
+                "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                "gblur=sigma=25,eq=brightness=-0.08[back];"
+                "[fg]scale=1080:-2:force_original_aspect_ratio=decrease[front];"
+                "[back][front]overlay=(W-w)/2:(H-h)/2,fps=30,"
+                if is_landscape_or_720 else
+                "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
+                "crop=1080:1920,fps=30,"
+            )
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
             f"drawbox=x=0:y=0:w=1080:h=1920:color=0x070D1C@0.58:t=fill:enable='between(t,{1.2 if index == 0 else 0},{1.38 if index == 0 else 0.18})',"
             f"drawtext=fontfile={FONT}:text='GT  •  AI':fontsize=54:fontcolor=0xF5C518:"
