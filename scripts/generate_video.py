@@ -44,7 +44,14 @@ def choose_topic():
 
 
 def make_script(topic):
-    return " ".join(clean_text(part) for part in [topic["hook"], *topic["points"], topic["ending"]])
+    points = topic.get("points") or []
+    if len(points) < 3:
+        raise RuntimeError("Script rejected: fewer than 3 factual story beats.")
+    script = " ".join(clean_text(part) for part in [topic["hook"], *points, topic["ending"]])
+    words = re.findall(r"\\b[\\w’'-]+\\b", script, flags=re.UNICODE)
+    if len(words) < 45:
+        raise RuntimeError(f"Script rejected: only {len(words)} words; at least 45 are required.")
+    return script
 
 
 def create_voice(text, target):
@@ -125,6 +132,8 @@ def main():
     background = TEMP / "motion-background.mp4"
     events = create_voice(script, audio)
     duration = get_duration(audio)
+    if duration < 18 or duration > 65:
+        raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside 18–65s.")
     write_ass(events, script, duration, subtitles)
     research = topic.get('research', {})
     try:
@@ -167,7 +176,11 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "visual_style": "openly licensed stock footage (Pixabay / Wikimedia Commons) with word-synced captions",
+        "visual_style": (
+            "generated animated motion graphics fallback with word-synced captions"
+            if visual_sources and visual_sources[0].get("provider") == "generated motion graphics"
+            else "openly licensed stock footage (Pixabay / Wikimedia Commons), distinct relevant clips, and word-synced captions"
+        ),
         "script_writer": topic.get("script_writer", "template"),
         "music": "generated ambient pad" if use_music else None,
         "visual_sources": visual_sources,
