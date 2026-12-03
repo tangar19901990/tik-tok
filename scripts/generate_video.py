@@ -194,8 +194,19 @@ def main():
     ]
     run(command)
 
-    final_duration = get_duration(output_file)
-    print(f"Final MP4 duration: {final_duration:.2f}s")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(output_file)],
+        check=True, capture_output=True, text=True,
+    )
+    probe_data = json.loads(probe.stdout)
+    video_streams = [stream for stream in probe_data.get("streams", []) if stream.get("codec_type") == "video"]
+    audio_streams = [stream for stream in probe_data.get("streams", []) if stream.get("codec_type") == "audio"]
+    final_duration = float(probe_data.get("format", {}).get("duration", 0))
+    if not video_streams or video_streams[0].get("width") != 1080 or video_streams[0].get("height") != 1920:
+        raise RuntimeError("Final MP4 must contain 1080x1920 video")
+    if not audio_streams:
+        raise RuntimeError("Final MP4 has no audio stream")
+    print(f"Final MP4 ffprobe: 1080x1920, video+audio, {final_duration:.2f}s")
     if not 20.0 <= final_duration <= 50.0:
         raise RuntimeError(f"Final MP4 duration outside accepted 20-50s window: {final_duration:.2f}s")
 
