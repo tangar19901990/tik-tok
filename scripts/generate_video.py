@@ -166,7 +166,8 @@ def main():
         visual_sources = [{"provider": "generated motion graphics"}]
 
     music = TEMP / "music.wav"
-    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.8"))
+    # Keep narration in front; music is automatically ducked while speech is active.
+    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.14"))
     use_music = music_volume > 0
     if use_music:
         try:
@@ -181,7 +182,9 @@ def main():
     if use_music:
         command += ["-i", str(music), "-filter_complex",
                     f"[0:v]ass='{subtitle_path}'[v];[2:a]volume={music_volume}[m];"
-                    "[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
+                    "[m][1:a]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=350[ducked];"
+                    "[1:a][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+                    "alimiter=limit=0.95[a]",
                     "-map", "[v]", "-map", "[a]"]
     else:
         command += ["-vf", f"ass='{subtitle_path}'", "-map", "0:v:0", "-map", "1:a:0"]
