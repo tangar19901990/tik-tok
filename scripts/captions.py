@@ -3,8 +3,8 @@ import re
 
 TICKS = 10_000_000  # Edge TTS offsets are in 100-ns ticks
 HILITE = "&H0018C5F5&"  # F5C518 in ASS BGR
-MAX_WORDS = 4
-MAX_CHARS = 20
+MAX_WORDS = 3
+MAX_CHARS = 13
 
 
 def _clean(value):
@@ -106,18 +106,18 @@ def _stamp(sec):
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 
-def write_ass(events, text, duration, target):
+def write_ass(events, text, duration, target, start_offset=1.2):
     words = restore_punctuation(words_from_events(events, text, duration), text)
     chunks = group_words(words)
     header = (
         "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n"
-        "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
+        "WrapStyle: 0\nScaledBorderAndShadow: yes\n\n"
         "[V4+ Styles]\n"
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, "
         "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
         "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Cap,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
+        "Style: Cap,DejaVu Sans,92,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
         "-1,0,0,0,100,100,0,0,1,7,2,2,40,40,330,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
         "MarginV, Effect, Text\n"
@@ -142,6 +142,8 @@ def write_ass(events, text, duration, target):
                     parts.append(f"{{\\c{HILITE}\\fscx112\\fscy112}}{w}{{\\r}}")
                 else:
                     parts.append(w)
+            start = min(duration, start + start_offset)
+            end = min(duration, max(start + 0.04, end + start_offset))
             lines.append(
                 f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
             )
