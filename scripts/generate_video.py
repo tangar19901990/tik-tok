@@ -237,7 +237,9 @@ def main():
             else "openly licensed stock footage (Pixabay / Wikimedia Commons), distinct relevant clips, and word-synced captions"
         ),
         "script_writer": topic.get("script_writer", "template"),
-        "music": "generated 120 BPM beat bed" if use_music else None,\n        "sfx": "generated whoosh/impact/riser" if use_sfx else None,\n        "cut_seconds": 1.5,
+        "music": "generated 120 BPM beat bed" if use_music else None,
+        "sfx": "generated whoosh/impact/riser" if use_sfx else None,
+        "cut_seconds": 1.5,
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),
