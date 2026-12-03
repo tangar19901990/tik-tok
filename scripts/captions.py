@@ -106,7 +106,29 @@ def _stamp(sec):
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 
-def write_ass(events, text, duration, target):
+def _hook_lines(value, width=14):
+    words, lines, current = str(value or "").split(), [], ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if current and len(candidate) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines[:3]
+
+
+def _hook_dialogue(hook):
+    text = "\\N".join(_hook_lines(hook)).upper()
+    text = text.replace("{", "(").replace("}", ")")
+    tags = ("{\\an5\\pos(540,600)\\fs104\\bord10\\shad0"
+            "\\fscx72\\fscy72\\t(0,150,\\fscx100\\fscy100)\\fad(0,120)}")
+    return f"Dialogue: 1,{_stamp(0.0)},{_stamp(1.2)},Cap,,0,0,0,,{tags}{text}"
+
+
+def write_ass(events, text, duration, target, hook=None):
     words = restore_punctuation(words_from_events(events, text, duration), text)
     chunks = group_words(words)
     header = (
@@ -117,22 +139,24 @@ def write_ass(events, text, duration, target):
         "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
         "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Cap,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
-        "-1,0,0,0,100,100,0,0,1,7,2,2,40,40,330,1\n\n"
+        "Style: Cap,DejaVu Sans,96,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+        "-1,0,0,0,100,100,0,0,1,9,0,2,90,150,620,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
         "MarginV, Effect, Text\n"
     )
+    spans = []
+    for ci, chunk in enumerate(chunks):
+        next_start = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else duration
+        spans.append(min(max(chunk[-1][2], chunk[-1][1] + 0.15), next_start))
+
     lines = []
     for ci, chunk in enumerate(chunks):
-        chunk_end = chunk[-1][2]
-        next_start = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else duration
-        chunk_end = min(max(chunk_end, chunk[-1][1] + 0.15), next_start)
+        chunk_end = spans[ci]
         for wi, (_, start, _) in enumerate(chunk):
-            end = chunk[wi + 1][1] if wi + 1 < len(chunk) else chunk_end
             if wi == 0 and ci > 0:
-                start = min(start, chunks[ci - 1][-1][2])
-            if end - start < 0.04:
-                continue
+                start = spans[ci - 1]
+            end = chunk[wi + 1][1] if wi + 1 < len(chunk) else chunk_end
+            end = max(end, start + 0.04)
             parts = []
             for wj, (w, _, _) in enumerate(chunk):
                 w = w.replace("{", "(").replace("}", ")")
@@ -143,5 +167,7 @@ def write_ass(events, text, duration, target):
             lines.append(
                 f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
             )
+    if hook:
+        lines.insert(0, _hook_dialogue(hook))
     target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
     return len(chunks)

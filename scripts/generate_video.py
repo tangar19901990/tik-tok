@@ -7,8 +7,10 @@ from datetime import date
 from pathlib import Path
 
 import edge_tts
+from ffmpeg_paths import ff_path
 from captions import write_ass
 from music import make_music
+from sfx import make_sfx
 from script_writer import apply_to_topic
 from visuals import build_visual_video
 
@@ -44,7 +46,14 @@ def choose_topic():
 
 
 def make_script(topic):
-    return " ".join(clean_text(part) for part in [topic["hook"], *topic["points"], topic["ending"]])
+    points = topic.get("points") or []
+    if len(points) < 3:
+        raise RuntimeError("Script rejected: fewer than 3 factual story beats.")
+    script = " ".join(clean_text(part) for part in [topic["hook"], *points, topic["ending"]])
+    words = re.findall(r"\b[\w’'-]+\b", script, flags=re.UNICODE)
+    if len(words) < 40 or len(words) > 100:
+        raise RuntimeError(f"Script rejected: {len(words)} words; expected 40–100.")
+    return script
 
 
 def create_voice(text, target):
@@ -53,7 +62,7 @@ def create_voice(text, target):
 
     async def save():
         communicate = edge_tts.Communicate(
-            text, VOICE, rate="+4%", volume="+0%", boundary="WordBoundary"
+            text, VOICE, rate="+6%", volume="+0%", boundary="WordBoundary"
         )
         with open(target, "wb") as audio_file:
             async for chunk in communicate.stream():
@@ -83,7 +92,7 @@ def make_motion_background(duration, target, headline):
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     headline_file = target.parent / "headline.txt"
     headline_file.write_text(clean_text(headline).upper(), encoding="utf-8")
-    headline_path = str(headline_file.resolve()).replace("\\", "/").replace(":", "\\:")
+    headline_path = ff_path(headline_file)
     filters = [
         "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
         "drawbox=x=0:y='mod(t*170,2100)-180':w=1080:h=5:color=0x00D9FF@0.52:t=fill",
@@ -113,6 +122,28 @@ def make_motion_background(duration, target, headline):
         str(target),
     ])
 
+def validate_final_video(path):
+    """Reject malformed renders before the artifact is uploaded."""
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    data = json.loads(probe.stdout)
+    streams = data.get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
+    duration = float((data.get("format") or {}).get("duration", 0))
+    if not video or not audio:
+        raise RuntimeError("Final video rejected: missing video or audio stream.")
+    if (video.get("width"), video.get("height")) != (1080, 1920):
+        raise RuntimeError(f"Final video rejected: expected 1080x1920, got {video.get('width')}x{video.get('height')}.")
+    if not 25 <= duration <= 50:
+        raise RuntimeError(f"Final video rejected: duration {duration:.1f}s is outside 25–50s.")
+    if path.stat().st_size < 500_000:
+        raise RuntimeError("Final video rejected: output file is unexpectedly small.")
+    print(f"Final quality check passed: {duration:.1f}s, 1080x1920, video+audio streams")
+
+
 def main():
     OUTPUT.mkdir(exist_ok=True)
     TEMP.mkdir(exist_ok=True)
@@ -125,17 +156,20 @@ def main():
     background = TEMP / "motion-background.mp4"
     events = create_voice(script, audio)
     duration = get_duration(audio)
-    write_ass(events, script, duration, subtitles)
+    if duration < 25 or duration > 50:
+        raise RuntimeError(f"Quality gate failed: narration duration {duration:.1f}s is outside the 25–50s safety range for a 30–45s target.")
+    write_ass(events, script, duration, subtitles, hook=topic["hook"])
     research = topic.get('research', {})
     try:
-        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
+        visual_sources = build_visual_video(duration, background, topic["title"], research, TEMP, [topic["hook"], *topic["points"], topic["ending"]])
     except Exception as exc:
         print(f"Stock footage unavailable ({exc}); using generated motion graphics")
         make_motion_background(duration, background, topic['title'])
         visual_sources = [{"provider": "generated motion graphics"}]
 
     music = TEMP / "music.wav"
-    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.8"))
+    # Keep narration in front; music is automatically ducked while speech is active.
+    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.14"))
     use_music = music_volume > 0
     if use_music:
         try:
@@ -144,22 +178,50 @@ def main():
             print(f"Music skipped: {exc}")
             use_music = False
 
+    sfx = TEMP / "sfx.wav"
+    sfx_volume = float(os.environ.get("SFX_VOLUME", "0.5"))
+    use_sfx = sfx_volume > 0
+    if use_sfx:
+        try:
+            make_sfx(duration, sfx)
+        except Exception as exc:
+            print(f"SFX skipped: {exc}")
+            use_sfx = False
+
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
-    subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
-    command = ["ffmpeg", "-y", "-i", str(background), "-i", str(audio)]
+    subtitle_path = ff_path(subtitles)
+    inputs = [str(background), str(audio)]
+    graph = [f"[0:v]ass='{subtitle_path}'[v]"]
+    mix = ["[1:a]"]
+    next_index = 2
     if use_music:
-        command += ["-i", str(music), "-filter_complex",
-                    f"[0:v]ass='{subtitle_path}'[v];[2:a]volume={music_volume}[m];"
-                    "[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
-                    "-map", "[v]", "-map", "[a]"]
+        inputs.append(str(music))
+        graph.append(f"[{next_index}:a]volume={music_volume}[m]")
+        graph.append("[m][1:a]sidechaincompress=threshold=0.025:ratio=8:"
+                     "attack=20:release=350[ducked]")
+        mix.append("[ducked]")
+        next_index += 1
+    if use_sfx:
+        inputs.append(str(sfx))
+        graph.append(f"[{next_index}:a]volume={sfx_volume}[s]")
+        mix.append("[s]")
+        next_index += 1
+    if len(mix) > 1:
+        graph.append("".join(mix) + f"amix=inputs={len(mix)}:duration=first:"
+                     "dropout_transition=0:normalize=0,alimiter=limit=0.95[a]")
     else:
-        command += ["-vf", f"ass='{subtitle_path}'", "-map", "0:v:0", "-map", "1:a:0"]
+        graph.append("[1:a]alimiter=limit=0.95[a]")
+    command = ["ffmpeg", "-y"]
+    for item_path in inputs:
+        command += ["-i", item_path]
+    command += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]"]
     command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
         "-shortest", "-movflags", "+faststart", str(output_file),
     ]
     run(command)
+    validate_final_video(output_file)
 
     research = topic.get("research", {})
     metadata = {
@@ -167,9 +229,17 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "visual_style": "openly licensed stock footage (Pixabay / Wikimedia Commons) with word-synced captions",
+        "voice_rate": "+6%",
+        "target_duration_seconds": "30–45",
+        "visual_style": (
+            "generated animated motion graphics fallback with word-synced captions"
+            if visual_sources and visual_sources[0].get("provider") == "generated motion graphics"
+            else "openly licensed stock footage (Pixabay / Wikimedia Commons), distinct relevant clips, and word-synced captions"
+        ),
         "script_writer": topic.get("script_writer", "template"),
-        "music": "generated ambient pad" if use_music else None,
+        "music": "generated 120 BPM beat bed" if use_music else None,
+        "sfx": "generated whoosh/impact/riser" if use_sfx else None,
+        "cut_seconds": 1.5,
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),
