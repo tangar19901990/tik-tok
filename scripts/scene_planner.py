@@ -21,8 +21,8 @@ def build_scene_plan(title, script_parts, research=None):
     """Return up to eight distinct beats, each with its own search query."""
     parts = []
     for part in script_parts or []:
-        for sentence in re.split(r"(?<=[.!?])\\s+", str(part).strip()):
-            sentence = re.sub(r"\\s+", " ", sentence).strip()
+        for sentence in re.split(r"(?<=[.!?])\s+", str(part).strip()):
+            sentence = re.sub(r"\s+", " ", sentence).strip()
             if sentence:
                 parts.append(sentence)
     if not parts:
