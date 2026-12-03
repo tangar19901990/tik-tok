@@ -11,7 +11,7 @@ from ffmpeg_paths import ff_path
 from captions import write_ass
 from music import make_music
 from script_writer import apply_to_topic
-from visuals import build_visual_video
+from visuals import build_visual_video, VISUAL_REPORT
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
@@ -79,40 +79,71 @@ def get_duration(path):
     return max(float(result.stdout.strip()), 1.0)
 
 
-def make_motion_background(duration, target, headline):
-    # Animated AI/HUD scene: grid, scan beam, moving data nodes and a bold focal point.
+def _wrap_lines(value, width=18, max_lines=3):
+    words = clean_text(value).upper().split()
+    lines = []
+    for word in words:
+        if len(word) > width:
+            word = word[:width]
+        if not lines or len(lines[-1]) + len(word) + 1 > width:
+            lines.append(word)
+        else:
+            lines[-1] += " " + word
+    return "\\n".join(lines[:max_lines])
+
+
+def make_motion_background(duration, target, headline, hook="", points=None):
+    """Render a multi-scene motion-graphics sequence; never one static shot."""
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    headline_file = target.parent / "headline.txt"
-    headline_file.write_text(clean_text(headline).upper(), encoding="utf-8")
-    headline_path = ff_path(headline_file)
-    filters = [
-        "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
-        "drawbox=x=0:y='mod(t*170,2100)-180':w=1080:h=5:color=0x00D9FF@0.52:t=fill",
-        "drawbox=x=70:y=260:w=940:h=2:color=0xF5C518@0.8:t=fill",
-        "drawbox=x=70:y=1530:w=940:h=2:color=0xE01F26@0.8:t=fill",
-        "drawbox=x=70:y=260:w=3:h=1270:color=0x00D9FF@0.65:t=fill",
-        "drawbox=x=1007:y=260:w=3:h=1270:color=0x00D9FF@0.65:t=fill",
-        f"drawtext=fontfile={font}:text='AI':fontsize=310:fontcolor=0xF5C518:x=(w-text_w)/2:y=650:shadowcolor=0x00D9FF:shadowx=5:shadowy=5",
-        "drawtext=fontfile=" + font + ":text='ARTIFICIAL INTELLIGENCE':fontsize=27:fontcolor=0x00D9FF:x=(w-text_w)/2:y=610",
-        "drawtext=fontfile=" + font + ":text='LIVE NEURAL SYSTEM':fontsize=22:fontcolor=white:x=(w-text_w)/2:y=1030",
-        "drawtext=fontfile=" + font + ":text='●':fontsize=38:fontcolor=0x00D9FF:x='mod(t*145+80,900)':y=470",
-        "drawtext=fontfile=" + font + ":text='●':fontsize=28:fontcolor=0xF5C518:x='mod(t*110+730,850)+80':y=1220",
-        "drawtext=fontfile=" + font + ":text='●':fontsize=24:fontcolor=0xE01F26:x='mod(t*190+400,900)':y=1390",
-        "drawtext=fontfile=" + font + ":text='●':fontsize=20:fontcolor=0x00D9FF:x='mod(t*90+250,900)+80':y=350",
-        "drawtext=fontfile=" + font + ":text='01 / DATA FLOW':fontsize=20:fontcolor=white:x=105:y=300",
-        "drawtext=fontfile=" + font + ":text='PROCESSING  •  LEARNING  •  CREATING':fontsize=18:fontcolor=white:x=(w-text_w)/2:y=1450",
-        f"drawtext=fontfile={font}:textfile='{headline_path}':reload=0:fontsize=30:fontcolor=white:x=(w-text_w)/2:y=370:box=1:boxcolor=0x101827@0.85:boxborderw=18",
-        "noise=alls=5:allf=t+u",
-        "vignette=PI/5",
-        "format=yuv420p",
-    ]
-    run([
-        "ffmpeg", "-y", "-f", "lavfi", "-i",
-        "color=c=0x070D1C:s=1080x1920:r=30",
-        "-t", f"{duration:.2f}", "-vf", ",".join(filters),
-        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        str(target),
-    ])
+    work = target.parent / "motion-scenes"
+    work.mkdir(parents=True, exist_ok=True)
+    content = [headline] + list(points or [])
+    if not content:
+        content = [headline]
+    scene_count = max(6, min(10, int((duration + 2.999) // 3)))
+    segment = duration / scene_count
+    accents = ["0x00D9FF", "0xF5C518", "0xE01F26"]
+    clips = []
+    hook_file = work / "hook.txt"
+    hook_file.write_text(_wrap_lines(" ".join(clean_text(hook).split()[:7]), 18, 3), encoding="utf-8")
+    for index in range(scene_count):
+        scene_file = work / f"scene-text-{index}.txt"
+        scene_text = content[index % len(content)]
+        scene_file.write_text(_wrap_lines(scene_text, 18, 3), encoding="utf-8")
+        scene_path = ff_path(scene_file)
+        hook_path = ff_path(hook_file)
+        accent = accents[index % len(accents)]
+        clip = work / f"motion-{index:02d}.mp4"
+        filters = [
+            "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
+            f"drawbox=x='mod(t*190+{index*73},1180)-100':y=0:w=7:h=1920:color={accent}@0.75:t=fill",
+            f"drawbox=x=70:y=260:w=940:h=3:color={accent}@0.9:t=fill",
+            f"drawbox=x=70:y=1510:w=940:h=3:color={accent}@0.9:t=fill",
+            f"drawtext=fontfile={font}:text='{index+1:02d}':fontsize=190:fontcolor={accent}@0.95:x=(w-text_w)/2:y=620:shadowcolor=black:shadowx=5:shadowy=5",
+            f"drawtext=fontfile={font}:textfile='{scene_path}':fontsize=54:fontcolor=white:line_spacing=18:x=(w-text_w)/2:y=940:box=1:boxcolor=0x070D1C@0.72:boxborderw=28",
+            f"drawtext=fontfile={font}:text='GT  •  ТЕХНОЛОГІЇ':fontsize=24:fontcolor={accent}:x=80:y=300",
+            "drawbox=x=0:y='mod(t*220,2100)-180':w=1080:h=4:color=0xFFFFFF@0.35:t=fill",
+            "noise=alls=4:allf=t+u",
+            "vignette=PI/5",
+            "format=yuv420p",
+        ]
+        if index == 0 and hook.strip():
+            filters.extend([
+                f"drawbox=x=90:y=420:w=900:h=360:color=0x070D1C@0.88:t=fill:enable='between(t,0,1.2)'",
+                f"drawtext=fontfile={font}:textfile='{hook_path}':fontsize=74:fontcolor=white:line_spacing=20:x=(w-text_w)/2:y=535:shadowcolor=black:shadowx=3:shadowy=3:enable='between(t,0,1.2)'",
+            ])
+        run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i",
+            "color=c=0x070D1C:s=1080x1920:r=30",
+            "-t", f"{segment:.3f}", "-vf", ",".join(filters),
+            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+            str(clip),
+        ])
+        clips.append(clip)
+    concat_file = work / "concat.txt"
+    concat_file.write_text("".join("file '" + p.as_posix() + "'\\n" for p in clips), encoding="utf-8")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+         "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", str(target)])
 
 def main():
     OUTPUT.mkdir(exist_ok=True)
@@ -132,8 +163,8 @@ def main():
         visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP, hook=topic.get('hook', ''))
     except Exception as exc:
         print(f"Stock footage unavailable ({exc}); using generated motion graphics")
-        make_motion_background(duration, background, topic['title'])
-        visual_sources = [{"provider": "generated motion graphics"}]
+        make_motion_background(duration, background, topic["title"], topic.get("hook", ""), topic.get("points", []))
+        visual_sources = [{"provider": "multi-scene motion graphics"}]
 
     music = TEMP / "music.wav"
     music_volume = float(os.environ.get("MUSIC_VOLUME", "0.14"))
@@ -162,6 +193,11 @@ def main():
     ]
     run(command)
 
+    final_duration = get_duration(output_file)
+    print(f"Final MP4 duration: {final_duration:.2f}s")
+    if not 20.0 <= final_duration <= 50.0:
+        raise RuntimeError(f"Final MP4 duration outside accepted 20-50s window: {final_duration:.2f}s")
+
     research = topic.get("research", {})
     metadata = {
         "date": date.today().isoformat(),
@@ -172,7 +208,12 @@ def main():
         "script_writer": topic.get("script_writer", "template"),
         "music": "generated ambient pad" if use_music else None,
         "visual_sources": visual_sources,
+        "visual_report": VISUAL_REPORT,
         "video": output_file.name,
+        "final_duration_seconds": round(final_duration, 2),
+        "unique_clip_count": VISUAL_REPORT.get("unique_clips", 0),
+        "rejection_causes": VISUAL_REPORT.get("causes", {}),
+        "query_candidate_counts": VISUAL_REPORT.get("queries", []),
         "research_mode": research.get("research_mode", "curated_fallback"),
         "source": research.get("source"),
         "source_url": research.get("source_url"),
