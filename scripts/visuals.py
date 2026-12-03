@@ -265,7 +265,7 @@ def candidate_relevance(candidate, terms, query=""):
         return 0
     query_words = set(re.findall(r"[a-z]{3,}", (query or "").lower()))
     matched = filename_words & (terms | query_words | ABSTRACT_TERMS)
-    return len(matched)
+    return len(matched) + 2 * len(matched - GENERIC_TERMS)
 
 
 SCENE_SECONDS = 4.5
@@ -373,8 +373,9 @@ def build_visual_video(duration, target, title, research, temp_dir, hook='', poi
                         VISUAL_REPORT["causes"]["duration"] += 1
                         raise ValueError("Video is shorter than 3 seconds")
                 except Exception as exc:
-                    rejection_counts["download"] += 1
-                    VISUAL_REPORT["causes"]["download"] += 1
+                    if "shorter than 3 seconds" not in str(exc):
+                        rejection_counts["download"] += 1
+                        VISUAL_REPORT["causes"]["download"] += 1
                     print(f"Video skipped: {exc}")
                     path.unlink(missing_ok=True)
                     continue
