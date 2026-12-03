@@ -159,10 +159,16 @@ def topic_terms(title, research, category):
     return words | RELEVANCE_TERMS.get(category, RELEVANCE_TERMS["general"])
 
 
-def candidate_relevance(candidate, terms):
+def candidate_relevance(candidate, terms, query):
+    """Score against both story vocabulary and the exact visual search query."""
     filename = urllib.parse.unquote(candidate.get("title", "")).lower()
     filename_words = set(re.findall(r"[a-z]{3,}", filename))
-    return len(filename_words & terms)
+    query_words = set(re.findall(r"[a-z]{3,}", (query or "").lower()))
+    # A result returned for a focused Commons query is relevant when its filename
+    # independently matches at least two useful query/story terms.
+    story_matches = filename_words & terms
+    query_matches = filename_words & query_words
+    return len(story_matches | query_matches) + (2 if query.strip().lower() in filename else 0)
 
 
 def build_visual_video(duration, target, title, research, temp_dir):
@@ -187,7 +193,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
             if candidate["page_url"] in seen:
                 continue
             seen.add(candidate["page_url"])
-            relevance = candidate_relevance(candidate, relevance_terms)
+            relevance = candidate_relevance(candidate, relevance_terms, query)
             if relevance < 2:
                 print(f"Commons video rejected as unrelated: {candidate['title']}")
                 continue
