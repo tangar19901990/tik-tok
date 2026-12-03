@@ -1,0 +1,9 @@
+[
+  {"name":"OpenAI News","url":"https://openai.com/news/rss.xml","weight":5},
+  {"name":"Google DeepMind","url":"https://deepmind.google/blog/rss.xml","weight":5},
+  {"name":"Google AI","url":"https://blog.google/technology/ai/rss/","weight":4},
+  {"name":"Hugging Face","url":"https://huggingface.co/blog/feed.xml","weight":4},
+  {"name":"TechCrunch AI","url":"https://techcrunch.com/category/artificial-intelligence/feed/","weight":3},
+  {"name":"The Verge AI","url":"https://www.theverge.com/rss/ai-artificial-intelligence/index.xml","weight":3},
+  {"name":"Ars Technica AI","url":"https://arstechnica.com/ai/feed/","weight":3}
+]
