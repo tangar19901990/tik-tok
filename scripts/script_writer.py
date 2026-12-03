@@ -87,16 +87,18 @@ def write_script(research):
     )
     problem = ""
     for attempt in range(2):
-        prompt = user_text + (f"\n\nПопередня спроба відхилена: {problem}. Виправ формат і вимоги." if problem else "")
+        prompt = user_text + (
+            f"\n\nПопередня спроба відхилена: {problem}. Виправ формат і вимоги." if problem else ""
+        )
         for model in MODELS:
             try:
                 result = _parse(_call(model, prompt, api_key))
                 print(f"Claude script: success with {model}")
                 return result
-            except (ValueError, KeyError, json.JSONDecodeError) as exc:
+            except (ValueError, KeyError) as exc:
                 problem = str(exc)
-                print(f"Claude script: {model} response rejected: {exc}")
-            except Exception as exc:  # network/auth/model error: try the next model
+                print(f"Claude script: {model} rejected: {exc}")
+            except Exception as exc:
                 problem = str(exc)
                 print(f"Claude script: {model} failed: {exc}")
     print(f"Claude script unavailable after retries: {problem}")
