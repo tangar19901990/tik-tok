@@ -106,7 +106,7 @@ def _stamp(sec):
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 
-def write_ass(events, text, duration, target):
+def write_ass(events, text, duration, target, start_offset=1.2):
     words = restore_punctuation(words_from_events(events, text, duration), text)
     chunks = group_words(words)
     header = (
@@ -142,6 +142,8 @@ def write_ass(events, text, duration, target):
                     parts.append(f"{{\\c{HILITE}\\fscx112\\fscy112}}{w}{{\\r}}")
                 else:
                     parts.append(w)
+            start = min(duration, start + start_offset)
+            end = min(duration, max(start + 0.04, end + start_offset))
             lines.append(
                 f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
             )
