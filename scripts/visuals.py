@@ -289,7 +289,7 @@ def make_brand_beat(target, duration, index, label, hook=""):
     text_file = target.with_suffix(".txt")
     hook_file = target.with_name("hook-brand.txt")
     text_file.write_text("\n".join(hook_lines(label, 18)), encoding="utf-8")
-    hook_file.write_text("\n".join(hook_lines(hook, 12)), encoding="utf-8")
+    hook_file.write_text("\n".join(hook_lines(" ".join(clean_text(hook).split()[:7]), 12)), encoding="utf-8")
     text_path, hook_path = ff_path(text_file), ff_path(hook_file)
     accent = ["0x00D9FF", "0xF5C518", "0xE01F26"][index % 3]
     after_hook = ":enable='gte(t,1.2)'" if index == 0 else ""
@@ -338,6 +338,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
                 candidates += search(query)
             except Exception as exc:
                 print(f"{search.__name__} unavailable for '{query}': {exc}")
+        candidates.sort(key=lambda item: candidate_relevance(item, relevance_terms, query), reverse=True)
         query_report.append({"query": query, "candidates": len(candidates)})
         pools.append((query, label, iter(candidates)))
 
@@ -401,7 +402,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     frames = max(1, round(segment * 30))
     step = 0.06 / frames
     clip_paths = []
-    if unique_count >= 8:
+    if unique_count >= 8 and unique_count >= scene_count:
         stock_slots = set(range(scene_count))
     elif unique_count:
         stock_slots = {round((i + 1) * scene_count / (unique_count + 1)) for i in range(unique_count)}
