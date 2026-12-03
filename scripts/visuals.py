@@ -317,7 +317,7 @@ def make_brand_beat(target, duration, index, label, hook=""):
     ], check=True)
 
 
-def build_visual_video(duration, target, title, research, temp_dir, hook=''):
+def build_visual_video(duration, target, title, research, temp_dir, hook='', points=None):
     VISUAL_REPORT["causes"] = {"resolution": 0, "relevance": 0, "license": 0, "download": 0, "duration": 0}
     VISUAL_REPORT["queries"] = []
     VISUAL_REPORT["unique_clips"] = 0
@@ -421,10 +421,18 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
         stock_slots = set()
     stock_index = 0
     VISUAL_REPORT["graphic_scenes"] = scene_count - len(stock_slots)
+    if unique_count >= 8 and unique_count >= scene_count:
+        VISUAL_REPORT["degradation_tier"] = "full_stock"
+    elif unique_count >= 4:
+        VISUAL_REPORT["degradation_tier"] = "stock_plus_graphics"
+    elif unique_count >= 1:
+        VISUAL_REPORT["degradation_tier"] = "graphics_with_stock_accents"
+    else:
+        VISUAL_REPORT["degradation_tier"] = "graphics_only"
     for index in range(scene_count):
         clip = media_dir / f"scene-{index+1}.mp4"
         if index not in stock_slots:
-            labels = [title, *((research or {}).get("points") or []), "ШІ змінює правила гри"]
+            labels = [title, *(points or (research or {}).get("points") or []), "ШІ змінює правила гри"]
             make_brand_beat(clip, segment, index, labels[index % len(labels)], hook if index == 0 else "")
             clip_paths.append(clip)
             continue
