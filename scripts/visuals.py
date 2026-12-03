@@ -232,7 +232,7 @@ def candidate_relevance(candidate, terms, query):
     return len(matches) + (2 if query and query.lower() in filename else 0)
 
 
-SCENE_SECONDS = 4.5
+SCENE_SECONDS = 1.5
 EXTRA_SEARCHES = [
     ("artificial intelligence technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
     ("futuristic technology", "ТЕХНОЛОГІЇ МАЙБУТНЬОГО"),
@@ -327,39 +327,40 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
             "Switching to animated graphics instead of unrelated stock."
         )
 
-    scene_count = len(selected)
-    transition_duration = 0.25
-    scene_duration = (duration + (scene_count - 1) * transition_duration) / scene_count
+    transition_duration = 0.14
+    scene_count = max(4, int((duration - transition_duration) / SCENE_SECONDS) + 1)
+    scene_duration = SCENE_SECONDS + transition_duration
     frames = max(1, round(scene_duration * 30))
     scene_duration = frames / 30
-    step = 0.14 / frames
+    step = 0.18 / frames
     clip_paths = []
 
-    for index, item in enumerate(selected):
+    framings = ((0.5, 0.5), (0.22, 0.40), (0.78, 0.60), (0.5, 0.22))
+    for index in range(scene_count):
+        item = selected[index % len(selected)]
+        fx, fy = framings[(index // len(selected)) % len(framings)]
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = ff_path(caption_file)
         zoom = (
-            f"min(1+{step:.6f}*on,1.14)" if index % 2 == 0
-            else f"max(1.14-{step:.6f}*on,1.0)"
+            f"min(1+{step:.6f}*on,1.18)" if index % 2 == 0
+            else f"max(1.18-{step:.6f}*on,1.0)"
         )
         fades = ""
-        if index == 0:
-            fades += "fade=t=in:st=0:d=0.25,"
         if index == scene_count - 1:
             fades += f"fade=t=out:st={max(0, scene_duration - 0.35):.3f}:d=0.35,"
         filters = (
             "scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
-            "crop=1620:2880,fps=30,"
+            f"crop=1620:2880:x='(iw-1620)*{fx}':y='(ih-2880)*{fy}',fps=30,"
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
             "eq=saturation=1.10:contrast=1.04,"
-            "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
+            "drawbox=x=0:y=250:w=1080:h=140:color=0x070D1C@0.55:t=fill,"
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
-            "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
+            "fontsize=52:fontcolor=white:x=(w-text_w)/2:y=300:"
             "shadowcolor=black:shadowx=2:shadowy=2,"
-            "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
-            f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
+            "drawbox=x=65:y=1380:w=950:h=10:color=0xFFFFFF@0.25:t=fill,"
+            f"drawbox=x=65:y=1380:w={round(950 * (index + 1) / scene_count)}:h=10:"
             "color=0xF5C518@0.95:t=fill,"
             f"{fades}format=yuv420p"
         )
