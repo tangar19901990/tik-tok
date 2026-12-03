@@ -83,23 +83,40 @@ def make_subtitles(text, duration, target):
     target.write_text("\n".join(lines), encoding="utf-8")
 
 
-def make_motion_background(duration, target):
-    # Original abstract motion design: no stock footage or API key required.
-    filters = (
-        "drawbox=x='mod(t*105,1500)-420':y=360:w=520:h=9:color=0xF5C518@0.9:t=fill,"
-        "drawbox=x='mod(t*72+480,1600)-420':y=1190:w=720:h=8:color=0xE01F26@0.9:t=fill,"
-        "drawbox=x=85:y=250:w=910:h=1420:color=0xFFFFFF@0.045:t=3,"
-        "drawbox=x=130:y=310:w=820:h=1300:color=0xFFFFFF@0.025:t=2,"
-        "noise=alls=7:allf=t+u,format=yuv420p"
-    )
+def make_motion_background(duration, target, headline):
+    # Animated AI/HUD scene: grid, scan beam, moving data nodes and a bold focal point.
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    headline_file = target.parent / "headline.txt"
+    headline_file.write_text(clean_text(headline).upper(), encoding="utf-8")
+    headline_path = str(headline_file.resolve()).replace("\\", "/").replace(":", "\\:")
+    filters = [
+        "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
+        "drawbox=x=0:y='mod(t*170,2100)-180':w=1080:h=5:color=0x00D9FF@0.52:t=fill",
+        "drawbox=x=70:y=260:w=940:h=2:color=0xF5C518@0.8:t=fill",
+        "drawbox=x=70:y=1530:w=940:h=2:color=0xE01F26@0.8:t=fill",
+        "drawbox=x=70:y=260:w=3:h=1270:color=0x00D9FF@0.65:t=fill",
+        "drawbox=x=1007:y=260:w=3:h=1270:color=0x00D9FF@0.65:t=fill",
+        f"drawtext=fontfile={font}:text='AI':fontsize=310:fontcolor=0xF5C518:x=(w-text_w)/2:y=650:shadowcolor=0x00D9FF:shadowx=5:shadowy=5",
+        "drawtext=fontfile=" + font + ":text='ARTIFICIAL INTELLIGENCE':fontsize=27:fontcolor=0x00D9FF:x=(w-text_w)/2:y=610",
+        "drawtext=fontfile=" + font + ":text='LIVE NEURAL SYSTEM':fontsize=22:fontcolor=white:x=(w-text_w)/2:y=1030",
+        "drawtext=fontfile=" + font + ":text='●':fontsize=38:fontcolor=0x00D9FF:x='mod(t*145+80,900)':y=470",
+        "drawtext=fontfile=" + font + ":text='●':fontsize=28:fontcolor=0xF5C518:x='mod(t*110+730,850)+80':y=1220",
+        "drawtext=fontfile=" + font + ":text='●':fontsize=24:fontcolor=0xE01F26:x='mod(t*190+400,900)':y=1390",
+        "drawtext=fontfile=" + font + ":text='●':fontsize=20:fontcolor=0x00D9FF:x='mod(t*90+250,900)+80':y=350",
+        "drawtext=fontfile=" + font + ":text='01 / DATA FLOW':fontsize=20:fontcolor=white:x=105:y=300",
+        "drawtext=fontfile=" + font + ":text='PROCESSING  •  LEARNING  •  CREATING':fontsize=18:fontcolor=white:x=(w-text_w)/2:y=1450",
+        f"drawtext=fontfile={font}:textfile='{headline_path}':reload=0:fontsize=30:fontcolor=white:x=(w-text_w)/2:y=370:box=1:boxcolor=0x101827@0.85:boxborderw=18",
+        "noise=alls=5:allf=t+u",
+        "vignette=PI/5",
+        "format=yuv420p",
+    ]
     run([
         "ffmpeg", "-y", "-f", "lavfi", "-i",
-        "color=c=0x101827:s=1080x1920:r=30",
-        "-t", f"{duration:.2f}", "-vf", filters,
-        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+        "color=c=0x070D1C:s=1080x1920:r=30",
+        "-t", f"{duration:.2f}", "-vf", ",".join(filters),
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
         str(target),
     ])
-
 
 def main():
     OUTPUT.mkdir(exist_ok=True)
@@ -114,7 +131,7 @@ def main():
     create_voice(script, audio)
     duration = get_duration(audio)
     make_subtitles(script, duration, subtitles)
-    make_motion_background(duration, background)
+    make_motion_background(duration, background, topic['title'])
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
