@@ -285,6 +285,34 @@ BLOCK_TAGS = {
 }
 
 
+def make_brand_beat(target, duration, index, label, hook=""):
+    text_file = target.with_suffix(".txt")
+    hook_file = target.with_name("hook-brand.txt")
+    text_file.write_text("\n".join(hook_lines(label, 18)), encoding="utf-8")
+    hook_file.write_text("\n".join(hook_lines(hook, 12)), encoding="utf-8")
+    text_path, hook_path = ff_path(text_file), ff_path(hook_file)
+    accent = ["0x00D9FF", "0xF5C518", "0xE01F26"][index % 3]
+    after_hook = ":enable='gte(t,1.2)'" if index == 0 else ""
+    filters = [
+        "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
+        f"drawbox=x='mod(t*180+{index*91},1180)-100':y=0:w=8:h=1920:color={accent}@0.8:t=fill",
+        f"drawbox=x=70:y=280:w=940:h=3:color={accent}@0.9:t=fill",
+        f"drawtext=fontfile={FONT}:text='{index+1:02d}':fontsize=180:fontcolor={accent}:x=(w-text_w)/2:y=610:shadowcolor=black:shadowx=4:shadowy=4{after_hook}",
+        f"drawtext=fontfile={FONT}:textfile='{text_path}':fontsize=54:fontcolor=white:line_spacing=18:x=(w-text_w)/2:y=940:box=1:boxcolor=0x070D1C@0.78:boxborderw=28{after_hook}",
+        "drawbox=x=0:y='mod(t*210,2100)-180':w=1080:h=4:color=0xFFFFFF@0.35:t=fill",
+    ]
+    if index == 0 and hook.strip():
+        filters.extend([
+            f"drawbox=x=90:y=420:w=900:h=360:color=0x070D1C@0.9:t=fill:enable='between(t,0,1.2)'",
+            f"drawtext=fontfile={FONT}:textfile='{hook_path}':fontsize=74:fontcolor=white:line_spacing=20:x=(w-text_w)/2:y=535:enable='between(t,0,1.2)'",
+        ])
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x070D1C:s=1080x1920:r=30",
+        "-t", f"{duration:.3f}", "-vf", ",".join(filters + ["noise=alls=4:allf=t+u", "format=yuv420p"]),
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", str(target),
+    ], check=True)
+
+
 def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     VISUAL_REPORT["causes"] = {"resolution": 0, "relevance": 0, "license": 0, "download": 0, "duration": 0}
     VISUAL_REPORT["queries"] = []
@@ -367,70 +395,62 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
 
     if unique_count < 8:
         print(f"Visual degradation tier: {unique_count} unique clips; using available clips as accents")
-    segment = min(3.0, max(1.5, duration / max(scene_count, unique_count)))
+    segment = min(3.0, max(1.5, duration / max(scene_count, unique_count, 1)))
     scene_count = max(1, int((duration + segment - 1e-6) // segment))
     segment = duration / scene_count
     frames = max(1, round(segment * 30))
-    step = 0.10 / frames
+    step = 0.06 / frames
     clip_paths = []
+    if unique_count >= 8:
+        stock_slots = set(range(scene_count))
+    elif unique_count:
+        stock_slots = {round((i + 1) * scene_count / (unique_count + 1)) for i in range(unique_count)}
+        stock_slots.discard(0)
+    else:
+        stock_slots = set()
+    stock_index = 0
     for index in range(scene_count):
-        item = selected[index % len(selected)]
-        passes = index // len(selected)
-        room = item["duration"] - segment
-        start = (passes * max(segment, 1.5)) % room if passes and room > 0.5 else 0.0
         clip = media_dir / f"scene-{index+1}.mp4"
+        if index not in stock_slots:
+            labels = [title, *((research or {}).get("points") or []), "ШІ змінює правила гри"]
+            make_brand_beat(clip, segment, index, labels[index % len(labels)], hook if index == 0 else "")
+            clip_paths.append(clip)
+            continue
+
+        item = selected[stock_index]
+        stock_index += 1
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
         caption_path = ff_path(caption_file)
-        hook_file = media_dir / "hook.txt"
-        hook_file.write_text("\n".join(hook_lines(hook)), encoding="utf-8")
-        hook_path = ff_path(hook_file)
         is_landscape_or_720 = item.get("height", 1080) < 1080 or not item.get("vertical", False)
         zoom_limit = "1.06" if is_landscape_or_720 else "1.10"
-        zoom = (f"min(1+{step:.6f}*on,{zoom_limit})" if index % 2 == 0
-                else f"max({zoom_limit}-{step:.6f}*on,1.0)")
-        fades = ""
-        if index == 0:
-            fades += "fade=t=in:st=0:d=0.3,"
-        if index == scene_count - 1:
-            fades += f"fade=t=out:st={max(0, segment - 0.4):.3f}:d=0.4,"
-        hook_overlay = (
-            f"drawbox=x=90:y=420:w=900:h=200:color=0x070D1C@0.72:t=fill:enable='between(t,0,1.2)',"
-            f"drawtext=fontfile={FONT}:textfile='{hook_path}':fontsize=64:fontcolor=white:"
-            "x=(w-text_w)/2:y=485:shadowcolor=black:shadowx=3:shadowy=3:enable='between(t,0,1.2)',"
-        ) if index == 0 and hook else ""
-        filters = (
-            (
-                "split[bg][fg];"
-                "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-                "gblur=sigma=25,eq=brightness=-0.08[back];"
-                "[fg]scale=1080:-2:force_original_aspect_ratio=decrease[front];"
-                "[back][front]overlay=(W-w)/2:(H-h)/2,fps=30,"
-                if is_landscape_or_720 else
-                "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
-                "crop=1080:1920,fps=30,"
-            )
+        zoom = f"min(1+{step:.6f}*on,{zoom_limit})"
+        fades = f"fade=t=out:st={max(0, segment - 0.4):.3f}:d=0.4," if index == scene_count - 1 else ""
+        overlays = (
             f"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,"
-            f"drawbox=x=0:y=0:w=1080:h=1920:color=0x070D1C@0.58:t=fill:enable='between(t,{1.2 if index == 0 else 0},{1.38 if index == 0 else 0.18})',"
-            f"drawtext=fontfile={FONT}:text='GT  •  AI':fontsize=54:fontcolor=0xF5C518:"
-            f"x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,{1.2 if index == 0 else 0},{1.38 if index == 0 else 0.18})',"
             "drawbox=x=0:y=0:w=1080:h=210:color=0x070D1C@0.55:t=fill,"
-            + hook_overlay
-            + f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
-            "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
-            "shadowcolor=black:shadowx=2:shadowy=2:"
-            + ("enable='gte(t,1.2)'," if index == 0 else "")
-            + "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
-            f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
-            "color=0xF5C518@0.95:t=fill,"
+            f"drawtext=fontfile={FONT}:textfile='{caption_path}':fontsize=48:fontcolor=white:"
+            "x=(w-text_w)/2:y=78:shadowcolor=black:shadowx=2:shadowy=2,"
+            f"drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
+            f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:color=0xF5C518@0.95:t=fill,"
             f"{fades}format=yuv420p"
         )
-        subprocess.run([
-            "ffmpeg", "-y", "-stream_loop", "-1", "-ss", f"{start:.2f}", "-i", item["local_path"],
-            "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
-            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-            "-pix_fmt", "yuv420p", str(clip),
-        ], check=True)
+        command = ["ffmpeg", "-y", "-stream_loop", "-1", "-ss", "0.00",
+                   "-i", item["local_path"], "-t", f"{segment:.3f}"]
+        if is_landscape_or_720:
+            complex_filter = (
+                "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                "gblur=sigma=25,eq=brightness=-0.08[bg];"
+                "[1:v]scale=w='min(1080,iw)':h=-2[fg];"
+                "[bg][fg]overlay=(W-w)/2:(H-h)/2," + overlays + "[v]"
+            )
+            command += ["-i", item["local_path"], "-filter_complex", complex_filter,
+                        "-map", "[v]"]
+        else:
+            command += ["-vf", "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920," + overlays]
+        command += ["-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "22", "-pix_fmt", "yuv420p", str(clip)]
+        subprocess.run(command, check=True)
         clip_paths.append(clip)
 
     concat_file = media_dir / "concat.txt"
