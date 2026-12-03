@@ -1,45 +1,41 @@
 # tik-tok — Ukrainian AI Content Factory
 
-A first working cloud prototype that creates one vertical Ukrainian short video per run. It uses a Pexels stock clip, Ukrainian text-to-speech, burned-in captions, and FFmpeg rendering.
+A cloud prototype that creates one vertical Ukrainian short video per run, without paid video APIs or API keys.
 
 ## What it does
 
 1. Selects a topic from `config/topics.json`.
 2. Builds a short Ukrainian narration from the topic template.
-3. Downloads a portrait stock video from Pexels.
-4. Creates Ukrainian voiceover with Edge TTS.
+3. Creates Ukrainian voiceover with Edge TTS.
+4. Generates an original animated abstract background with FFmpeg (no stock footage required).
 5. Burns subtitles into a 1080×1920 MP4.
 6. Saves the MP4 and a JSON copy of the script as a GitHub Actions artifact.
 
 The workflow can be started manually or runs daily at 08:15 UTC.
 
-## One-time setup
+## Start it
 
-1. Create a free API key at [Pexels API](https://www.pexels.com/api/).
-2. In this repository open **Settings → Secrets and variables → Actions**.
-3. Choose **New repository secret**.
-4. Name it exactly `PEXELS_API_KEY` and paste the key as its value.
-5. Open **Actions → Create Ukrainian TikTok video → Run workflow**.
+1. Open the **Actions** tab in this repository.
+2. Select **Create Ukrainian TikTok video**.
+3. Press **Run workflow** and confirm.
+4. Wait for the run to finish successfully.
+5. Open the run, scroll to **Artifacts**, and download the MP4.
 
-## Get the video on iPhone
+On iPhone, save the downloaded MP4 to Photos.
 
-After the workflow finishes:
-1. Open the workflow run in the **Actions** tab.
-2. Scroll to **Artifacts**.
-3. Download `tiktok-video-...` and save the MP4 to Photos.
-
-Artifacts are kept for 7 days. The daily schedule also consumes GitHub Actions minutes.
+Artifacts are kept for 7 days. The daily schedule consumes GitHub Actions minutes.
 
 ## Current limits
 
-- This is an automated video-production prototype, not yet an autonomous public TikTok publisher.
-- It uses prepared topic templates; it does not yet research trends or generate original AI footage.
-- Pexels API access and network TTS are subject to their providers' terms and quotas.
-- Public TikTok posting requires a supported, approved publishing integration and user authorization. No TikTok credentials are requested or stored by this prototype.
+- No Pexels key or other video API key is needed.
+- Visuals are original animated graphic backgrounds, not real-world stock footage or AI-generated filmed scenes.
+- Topics are prepared templates; trend research and dynamic AI script generation are not implemented yet.
+- Ukrainian network voice synthesis requires internet access and depends on Edge TTS availability and terms.
+- This prototype generates videos but does not publish them to TikTok. Public posting requires a supported publishing integration and user authorization.
 
 ## Project structure
 
 - `.github/workflows/create-video.yml` — scheduled/manual cloud workflow
-- `config/topics.json` — editable Ukrainian topic templates
-- `scripts/generate_video.py` — video production pipeline
+- `config/topics.json` — Ukrainian topic templates
+- `scripts/generate_video.py` — voice, animation, subtitles and rendering
 - `requirements.txt` — Python dependencies
