@@ -259,7 +259,8 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
     plan = build_scene_plan(title, script_parts or [title], research)
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
-    relevance_terms = topic_terms(title, research, category) | GENERIC_TERMS
+    # Generic words must not make unrelated footage look relevant.
+    relevance_terms = topic_terms(title, research, category) - GENERIC_TERMS
     selected = []
     seen = set()
     query_cache = {}
@@ -286,7 +287,7 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
             if not identity or identity in seen:
                 continue
             relevance = candidate_relevance(candidate, relevance_terms, query)
-            if relevance < 1:
+            if relevance < 2:
                 continue
             suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
             path = media_dir / f"source-{len(selected)+1}{suffix}"
@@ -334,6 +335,10 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
+        hook_file = media_dir / f"hook-{index+1}.txt"
+        hook_words = item["script_text"].split()
+        hook_file.write_text(" ".join(hook_words[:6]).strip().upper(), encoding="utf-8")
+        hook_path = str(hook_file.resolve()).replace("\\", "/").replace(":", "\\:")
         caption_path = str(caption_file.resolve()).replace("\\", "/").replace(":", "\\:")
         zoom = (
             f"min(1+{step:.6f}*on,1.10)" if index % 2 == 0
@@ -352,6 +357,10 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
             "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
             "shadowcolor=black:shadowx=2:shadowy=2,"
+            + (f"drawbox=x=54:y=560:w=972:h=260:color=0x070D1C@0.78:t=fill:enable='lt(t,2.0)',"
+               f"drawtext=fontfile={FONT}:textfile='{hook_path}':fontsize=68:fontcolor=0xF5C518:"
+               "x=(w-text_w)/2:y=650:shadowcolor=black:shadowx=3:shadowy=3:enable='lt(t,2.0)',"
+               if index == 0 else "")
             "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
             f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
             "color=0xF5C518@0.95:t=fill,"
