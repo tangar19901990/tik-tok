@@ -60,6 +60,10 @@ SEARCHES = {
     "general": [
         ("artificial intelligence technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
         ("robot technology", "РОБОТИ"),
+    ("abstract 3d render dark", "АБСТРАКТНИЙ РЕНДЕР"),
+    ("neon light abstract", "НЕОНОВІ СИСТЕМИ"),
+    ("particles abstract dark", "ЦИФРОВІ ЧАСТИНКИ"),
+    ("hologram interface", "ГОЛОГРАФІЧНИЙ ІНТЕРФЕЙС"),
         ("data center server", "ТЕХНОЛОГІЧНА ІНФРАСТРУКТУРА"),
         ("digital technology laboratory", "НОВІ РІШЕННЯ"),
     ],
@@ -280,7 +284,7 @@ GENERIC_TERMS = {
 BLOCK_TAGS = {
     "medicine", "medical", "doctor", "doctors", "hospital", "patient", "nurse",
     "surgery", "dentist", "food", "cooking", "restaurant", "wedding", "baby",
-    "fashion", "model", "beach", "party", "dating", "yoga", "fitness", "military",
+    "fashion", "beach", "party", "dating", "yoga", "fitness", "military",
     "weapon", "gun", "war", "soldier", "politics", "election",
 }
 
@@ -390,6 +394,12 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     print("Visual query report: " + json.dumps(query_report, ensure_ascii=False))
     VISUAL_REPORT["queries"] = query_report
     VISUAL_REPORT["unique_clips"] = unique_count
+    VISUAL_REPORT["degradation_tier"] = (
+        "full_stock" if unique_count >= 8 else
+        "stock_plus_graphics" if unique_count >= 4 else
+        "graphics_with_stock_accents" if unique_count >= 1 else
+        "graphics_only"
+    )
 
     if unique_count == 0:
         raise RuntimeError("No relevant stock clips; multi-scene motion graphics fallback required")
@@ -410,6 +420,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook=''):
     else:
         stock_slots = set()
     stock_index = 0
+    VISUAL_REPORT["graphic_scenes"] = scene_count - len(stock_slots)
     for index in range(scene_count):
         clip = media_dir / f"scene-{index+1}.mp4"
         if index not in stock_slots:
