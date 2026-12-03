@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import edge_tts
+from captions import write_ass
 from visuals import build_visual_video
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,12 +45,25 @@ def make_script(topic):
 
 
 def create_voice(text, target):
+    """Save voice to target; return Edge TTS timing events (word/sentence)."""
+    events = []
+
     async def save():
-        communicate = edge_tts.Communicate(text, VOICE, rate="+4%", volume="+0%")
-        await communicate.save(str(target))
+        communicate = edge_tts.Communicate(
+            text, VOICE, rate="+4%", volume="+0%", boundary="WordBoundary"
+        )
+        with open(target, "wb") as audio_file:
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_file.write(chunk["data"])
+                elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                    events.append(chunk)
 
     import asyncio
     asyncio.run(save())
+    kinds = sorted({e["type"] for e in events})
+    print(f"TTS timing events: {len(events)} {kinds}")
+    return events
 
 
 def get_duration(path):
@@ -59,29 +73,6 @@ def get_duration(path):
         check=True, capture_output=True, text=True,
     )
     return max(float(result.stdout.strip()), 1.0)
-
-
-def make_subtitles(text, duration, target):
-    words = clean_text(text).split()
-    chunks = [" ".join(words[i:i + 5]) for i in range(0, len(words), 5)]
-    weights = [max(len(chunk.split()), 1) for chunk in chunks]
-    total = sum(weights)
-    cursor = 0.0
-    lines = []
-
-    def stamp(seconds):
-        millis = int(seconds * 1000)
-        hours, millis = divmod(millis, 3_600_000)
-        minutes, millis = divmod(millis, 60_000)
-        secs, millis = divmod(millis, 1000)
-        return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
-
-    for index, (chunk, weight) in enumerate(zip(chunks, weights), start=1):
-        start = cursor
-        end = duration if index == len(chunks) else cursor + duration * weight / total
-        lines.extend([str(index), f"{stamp(start)} --> {stamp(end)}", chunk, ""])
-        cursor = end
-    target.write_text("\n".join(lines), encoding="utf-8")
 
 
 def make_motion_background(duration, target, headline):
@@ -127,21 +118,17 @@ def main():
     print(f"Selected topic: {topic['title']}")
 
     audio = TEMP / "voice.mp3"
-    subtitles = TEMP / "captions.srt"
+    subtitles = TEMP / "captions.ass"
     background = TEMP / "motion-background.mp4"
-    create_voice(script, audio)
+    events = create_voice(script, audio)
     duration = get_duration(audio)
-    make_subtitles(script, duration, subtitles)
+    write_ass(events, script, duration, subtitles)
     research = topic.get('research', {})
     visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
-    vf = (
-        f"subtitles='{subtitle_path}':force_style='FontName=DejaVu Sans,"
-        "FontSize=19,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
-        "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=230'"
-    )
+    vf = f"ass='{subtitle_path}'"
     run([
         "ffmpeg", "-y", "-i", str(background), "-i", str(audio),
         "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",

@@ -1,0 +1,120 @@
+"""Word-synced ASS captions built from Edge TTS timing events."""
+import re
+
+TICKS = 10_000_000  # Edge TTS offsets are in 100-ns ticks
+HILITE = "&H0018C5F5&"  # F5C518 in ASS BGR
+MAX_WORDS = 4
+MAX_CHARS = 20
+
+
+def _clean(value):
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def words_from_events(events, text, duration):
+    """Return [(word, start_sec, end_sec)]. Uses WordBoundary events when
+    present, then SentenceBoundary (split by letters), else even split."""
+    words = [e for e in events if e.get("type") == "WordBoundary"]
+    if words:
+        out = []
+        for e in words:
+            start = e["offset"] / TICKS
+            end = start + e["duration"] / TICKS
+            word = _clean(e["text"])
+            if word:
+                out.append((word, start, end))
+        return out
+
+    sentences = [e for e in events if e.get("type") == "SentenceBoundary"]
+    out = []
+    for e in sentences:
+        parts = _clean(e["text"]).split()
+        if not parts:
+            continue
+        start = e["offset"] / TICKS
+        end = start + e["duration"] / TICKS
+        total = sum(len(p) for p in parts)
+        cursor = start
+        for p in parts:
+            span = (end - start) * len(p) / total
+            out.append((p, cursor, cursor + span))
+            cursor += span
+    if out:
+        return out
+
+    parts = _clean(text).split()
+    total = sum(len(p) for p in parts) or 1
+    cursor = 0.0
+    for p in parts:
+        span = duration * len(p) / total
+        out.append((p, cursor, cursor + span))
+        cursor += span
+    return out
+
+
+def group_words(words):
+    """Group into short on-screen chunks; break after sentence punctuation."""
+    chunks, current = [], []
+    for item in words:
+        candidate = current + [item]
+        too_long = len(" ".join(w for w, _, _ in candidate)) > MAX_CHARS
+        if current and (len(candidate) > MAX_WORDS or too_long):
+            chunks.append(current)
+            current = [item]
+        else:
+            current = candidate
+        if re.search(r"[.!?…]$", item[0]):
+            chunks.append(current)
+            current = []
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _stamp(sec):
+    cs = int(round(sec * 100))
+    h, cs = divmod(cs, 360_000)
+    m, cs = divmod(cs, 6000)
+    s, cs = divmod(cs, 100)
+    return f"{h}:{m:02}:{s:02}.{cs:02}"
+
+
+def write_ass(events, text, duration, target):
+    words = words_from_events(events, text, duration)
+    chunks = group_words(words)
+    header = (
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n"
+        "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, "
+        "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
+        "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
+        "MarginL, MarginR, MarginV, Encoding\n"
+        "Style: Cap,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
+        "-1,0,0,0,100,100,0,0,1,7,2,2,40,40,330,1\n\n"
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
+        "MarginV, Effect, Text\n"
+    )
+    lines = []
+    for ci, chunk in enumerate(chunks):
+        chunk_end = chunk[-1][2]
+        next_start = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else duration
+        chunk_end = min(max(chunk_end, chunk[-1][1] + 0.15), next_start)
+        for wi, (_, start, _) in enumerate(chunk):
+            end = chunk[wi + 1][1] if wi + 1 < len(chunk) else chunk_end
+            if wi == 0 and ci > 0:
+                start = min(start, chunks[ci - 1][-1][2])
+            if end - start < 0.04:
+                continue
+            parts = []
+            for wj, (w, _, _) in enumerate(chunk):
+                w = w.replace("{", "(").replace("}", ")")
+                if wj == wi:
+                    parts.append(f"{{\\c{HILITE}\\fscx112\\fscy112}}{w}{{\\r}}")
+                else:
+                    parts.append(w)
+            lines.append(
+                f"Dialogue: 0,{_stamp(start)},{_stamp(end)},Cap,,0,0,0,,{' '.join(parts)}"
+            )
+    target.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    return len(chunks)
