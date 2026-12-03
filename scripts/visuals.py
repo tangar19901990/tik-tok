@@ -92,7 +92,7 @@ def commons_search(query):
         "gsrlimit": 20,
         "gsrsearch": f"filetype:video {query}",
         "prop": "imageinfo",
-        "iiprop": "url|extmetadata",
+        "iiprop": "url|extmetadata|size",
     }
     request = urllib.request.Request(
         API + "?" + urllib.parse.urlencode(params),
@@ -106,6 +106,8 @@ def commons_search(query):
         info = (page.get("imageinfo") or [{}])[0]
         url = info.get("url", "")
         if not url.lower().split("?")[0].endswith(VIDEO_EXTENSIONS):
+            continue
+        if info.get("height", 0) < 1080:
             continue
         meta = info.get("extmetadata", {})
         license_name = clean_text(meta.get("LicenseShortName", {}).get("value", ""))
@@ -129,6 +131,8 @@ def commons_search(query):
             "artist": clean_text(meta.get("Artist", {}).get("value", "Author not listed")),
             "license": license_name,
             "license_url": license_url,
+            "width": info.get("width", 0),
+            "height": info.get("height", 0),
         })
     return results
 
@@ -140,10 +144,9 @@ def _pick_variant(videos):
         if not v.get("url"):
             continue
         w, h = v.get("width", 0), v.get("height", 0)
-        if max(w, h) >= 1280 and 0 < v.get("size", 0) <= 25_000_000:
+        if h >= 1440 and 0 < v.get("size", 0) <= 80_000_000:
             return v
-    v = (videos or {}).get("medium") or {}
-    return v if v.get("url") else None
+    return None
 
 
 def pixabay_search(query):
@@ -154,7 +157,7 @@ def pixabay_search(query):
         "key": key,
         "q": query[:100],
         "video_type": "film",
-        "per_page": 20,
+        "per_page": 100,
         "safesearch": "true",
         "order": "popular",
     }
@@ -226,7 +229,12 @@ def candidate_relevance(candidate, terms):
     filename_words = set(re.findall(r"[a-z]{3,}", filename))
     if filename_words & BLOCK_TAGS:
         return 0
-    return len(filename_words & terms)
+    matched = filename_words & terms
+    specific = matched - GENERIC_TERMS
+    # Generic technology words may rank a candidate, but cannot establish relevance.
+    if len(matched) < 2 or not specific:
+        return 0
+    return len(specific) * 3 + len(matched)
 
 
 SCENE_SECONDS = 4.5
@@ -257,7 +265,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
     searches += [extra for extra in EXTRA_SEARCHES if extra[0] not in known]
     media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
-    relevance_terms = topic_terms(title, research, category) | GENERIC_TERMS
+    relevance_terms = topic_terms(title, research, category)
     scene_count = max(3, min(9, round(duration / SCENE_SECONDS)))
 
     pools = []
@@ -274,6 +282,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
 
     selected = []
     seen = set()
+    min_distinct = max(8, (scene_count + 1) // 2)
     for _round in range(3):  # round-robin: one clip per query, then again
         for query, label, candidates in pools:
             if len(selected) >= scene_count:
@@ -307,10 +316,15 @@ def build_visual_video(duration, target, title, research, temp_dir):
         if len(selected) >= scene_count:
             break
 
-    if not selected:
-        raise RuntimeError("No relevant usable openly licensed videos were found.")
-    print(f"Visuals: {len(selected)} clips for {scene_count} scenes")
+    if len(selected) < min_distinct:
+        raise RuntimeError(
+            f"Only {len(selected)} relevant unique clips; need {min_distinct}. "
+            "Using graphical fallback instead of repeating footage."
+        )
+    print(f"Visuals: {len(selected)} unique clips for {scene_count} scenes")
 
+    segment = min(3.0, max(1.5, duration / min_distinct))
+    scene_count = max(1, int((duration + segment - 1e-6) // segment))
     segment = duration / scene_count
     frames = max(1, round(segment * 30))
     step = 0.10 / frames
@@ -319,7 +333,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
         item = selected[index % len(selected)]
         passes = index // len(selected)
         room = item["duration"] - segment
-        start = (passes * segment * 0.9) % room if passes and room > 0.5 else 0.0
+        start = (passes * max(segment, 1.5)) % room if passes and room > 0.5 else 0.0
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
