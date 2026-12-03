@@ -116,7 +116,7 @@ def make_ukrainian_brief(item, category):
         return None
 
     # Split translated source material into factual, source-derived beats.
-    sentences = [clean(part) for part in re.split(r"(?<=[.!?])\\s+", ukrainian_summary) if len(clean(part)) >= 35]
+    sentences = [clean(part) for part in re.split(r"(?<=[.!?])\s+", ukrainian_summary) if len(clean(part)) >= 35]
     if len(sentences) < 3:
         sentences = [clean(ukrainian_summary[i:i + 220]) for i in range(0, len(ukrainian_summary), 220)]
         sentences = [part for part in sentences if len(part) >= 50]
