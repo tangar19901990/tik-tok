@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile video pipeline
-        run: python -m py_compile scripts/research_trends.py scripts/scene_planner.py scripts/visuals.py scripts/generate_video.py scripts/script_writer.py scripts/captions.py scripts/music.py scripts/notify_telegram.py
+        run: python -m py_compile scripts/*.py
       - name: Validate JSON configuration
         run: |
           python -m json.tool config/feeds.json > /dev/null
