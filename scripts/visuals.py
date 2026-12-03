@@ -61,6 +61,17 @@ SEARCHES = {
 
 VIDEO_EXTENSIONS = (".webm", ".ogv", ".ogg", ".mp4", ".mov")
 
+RELEVANCE_TERMS = {
+    "agent": {"agent", "agents", "robot", "automation", "automated"},
+    "models": {"model", "models", "llm", "neural", "language", "gpt"},
+    "video": {"video", "camera", "animation", "motion", "virtual", "film"},
+    "security": {"security", "cyber", "hacker", "computer", "network", "biometric"},
+    "robotics": {"robot", "robotics", "humanoid", "industrial", "autonomous"},
+    "chips": {"chip", "microchip", "semiconductor", "processor", "silicon"},
+    "research": {"research", "scientist", "laboratory", "science", "computer"},
+    "general": {"artificial", "intelligence", "computer", "robot", "technology", "digital"},
+}
+
 
 def clean_text(value):
     return re.sub(r"\s+", " ", str(value or "")).strip()
@@ -132,6 +143,26 @@ def video_duration(path):
         check=True, capture_output=True, text=True,
     )
     return float(result.stdout.strip())
+
+
+def topic_terms(title, research, category):
+    text = " ".join([
+        title or "",
+        (research or {}).get("source_title_original", ""),
+        (research or {}).get("source_summary_original", ""),
+    ]).lower()
+    words = set(re.findall(r"[a-z]{4,}", text))
+    stop = {"this", "that", "with", "from", "have", "will", "your", "about",
+            "after", "into", "over", "what", "when", "where", "their", "they",
+            "company", "announces", "launches", "introduces", "update"}
+    words -= stop
+    return words | RELEVANCE_TERMS.get(category, RELEVANCE_TERMS["general"])
+
+
+def candidate_relevance(candidate, terms):
+    filename = urllib.parse.unquote(candidate.get("title", "")).lower()
+    filename_words = set(re.findall(r"[a-z]{3,}", filename))
+    return len(filename_words & terms)
 
 
 def build_visual_video(duration, target, title, research, temp_dir):
@@ -225,5 +256,5 @@ def build_visual_video(duration, target, title, research, temp_dir):
         "license": item["license"],
         "license_url": item["license_url"],
         "search_query": item["search_query"],
-        "scene_label": item["scene_label"],
+        "scene_label": item["scene_label"],\n        "relevance_score": item["relevance_score"],
     } for item in selected]
