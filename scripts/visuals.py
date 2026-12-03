@@ -361,7 +361,7 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
                f"drawtext=fontfile={FONT}:textfile='{hook_path}':fontsize=68:fontcolor=0xF5C518:"
                "x=(w-text_w)/2:y=650:shadowcolor=black:shadowx=3:shadowy=3:enable='lt(t,2.0)',"
                if index == 0 else "")
-            "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
+            + "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
             f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
             "color=0xF5C518@0.95:t=fill,"
             f"{fades}format=yuv420p"
