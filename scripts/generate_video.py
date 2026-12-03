@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import edge_tts
 from captions import write_ass
+from music import make_music
 from script_writer import apply_to_topic
 from visuals import build_visual_video
 
@@ -132,16 +134,32 @@ def main():
         make_motion_background(duration, background, topic['title'])
         visual_sources = [{"provider": "generated motion graphics"}]
 
+    music = TEMP / "music.wav"
+    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.8"))
+    use_music = music_volume > 0
+    if use_music:
+        try:
+            make_music(duration, music)
+        except Exception as exc:
+            print(f"Music skipped: {exc}")
+            use_music = False
+
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
     subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
-    vf = f"ass='{subtitle_path}'"
-    run([
-        "ffmpeg", "-y", "-i", str(background), "-i", str(audio),
-        "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
+    command = ["ffmpeg", "-y", "-i", str(background), "-i", str(audio)]
+    if use_music:
+        command += ["-i", str(music), "-filter_complex",
+                    f"[0:v]ass='{subtitle_path}'[v];[2:a]volume={music_volume}[m];"
+                    "[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
+                    "-map", "[v]", "-map", "[a]"]
+    else:
+        command += ["-vf", f"ass='{subtitle_path}'", "-map", "0:v:0", "-map", "1:a:0"]
+    command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
         "-shortest", "-movflags", "+faststart", str(output_file),
-    ])
+    ]
+    run(command)
 
     research = topic.get("research", {})
     metadata = {
@@ -151,6 +169,7 @@ def main():
         "voice": VOICE,
         "visual_style": "openly licensed stock footage (Pixabay / Wikimedia Commons) with word-synced captions",
         "script_writer": topic.get("script_writer", "template"),
+        "music": "generated ambient pad" if use_music else None,
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),

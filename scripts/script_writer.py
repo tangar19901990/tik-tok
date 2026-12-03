@@ -18,7 +18,7 @@ SYSTEM = """Ти сценарист коротких вертикальних в
 - Мова: жива розмовна українська, короткі речення (до 14 слів).
 - Весь текст кирилицею, без жодної латиниці: назви компаній і продуктів передавай за вимовою (OpenAI → «Оупен-ЕйАй», Anthropic → «Антропік», AI → «ШІ»). Цифри можна писати цифрами.
 - Структура: hook (1 речення, чіпляє увагу, питання або несподіваний факт), 3 пункти (по 1–2 коротких речення, суть новини і чому це важливо), ending (1 речення із закликом підписатися або зберегти).
-- Загалом 55–80 слів.
+- Загалом 50–65 слів, не більше.
 - Без емодзі, без хештегів, без слів «у цьому відео».
 Відповідай ЛИШЕ JSON без пояснень і без markdown: {"hook": "...", "points": ["...", "...", "..."], "ending": "..."}"""
 
@@ -50,7 +50,7 @@ def _parse(text):
     if not hook or not ending or not 2 <= len(points) <= 4:
         raise ValueError("wrong structure")
     words = len(" ".join([hook, *points, ending]).split())
-    if not 35 <= words <= 110:
+    if not 35 <= words <= 90:
         raise ValueError(f"bad length: {words} words")
     if re.search(r"[A-Za-z]{2,}", " ".join([hook, *points, ending])):
         raise ValueError("Latin letters in text")
