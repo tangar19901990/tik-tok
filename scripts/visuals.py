@@ -219,12 +219,15 @@ def topic_terms(title, research, category):
     return words | RELEVANCE_TERMS.get(category, RELEVANCE_TERMS["general"])
 
 
-def candidate_relevance(candidate, terms):
+def candidate_relevance(candidate, terms, query):
+    """Score footage against story terms and the exact search query."""
     filename = urllib.parse.unquote(candidate.get("title", "")).lower()
     filename_words = set(re.findall(r"[a-z]{3,}", filename))
     if filename_words & BLOCK_TAGS:
         return 0
-    return len(filename_words & terms)
+    query_words = set(re.findall(r"[a-z]{3,}", (query or "").lower()))
+    matches = (filename_words & terms) | (filename_words & query_words)
+    return len(matches) + (2 if query and query.lower() in filename else 0)
 
 
 SCENE_SECONDS = 4.5
@@ -274,15 +277,15 @@ def build_visual_video(duration, target, title, research, temp_dir):
     seen = set()
     for _round in range(3):  # round-robin: one clip per query, then again
         for query, label, candidates in pools:
-            if len(selected) >= scene_count:
+            if len(selected) >= 4:
                 break
             for candidate in candidates:
                 if candidate["page_url"] in seen:
                     continue
                 seen.add(candidate["page_url"])
-                relevance = candidate_relevance(candidate, relevance_terms)
-                if relevance < 1:
-                    print(f"Video rejected as unrelated: {candidate['title']}")
+                relevance = candidate_relevance(candidate, relevance_terms, query)
+                if relevance < 2:
+                    print(f"Video rejected as unrelated: {candidate['title']} (score {relevance})")
                     continue
                 suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".video"
                 path = media_dir / f"source-{len(selected)+1}{suffix}"
@@ -302,22 +305,24 @@ def build_visual_video(duration, target, title, research, temp_dir):
                 candidate["relevance_score"] = relevance
                 selected.append(candidate)
                 break
-        if len(selected) >= scene_count:
+        if len(selected) >= 4:
             break
 
-    if not selected:
-        raise RuntimeError("No relevant usable openly licensed videos were found.")
-    print(f"Visuals: {len(selected)} clips for {scene_count} scenes")
+    if len(selected) < 3:
+        raise RuntimeError(
+            f"Only {len(selected)} distinct relevant licensed video clips were found; "
+            "at least 3 are required. Refusing to stretch or repeat weak footage."
+        )
+    scene_count = len(selected)
+    print(f"Visuals: {scene_count} distinct relevant clips for {scene_count} scenes")
 
     segment = duration / scene_count
     frames = max(1, round(segment * 30))
     step = 0.10 / frames
     clip_paths = []
     for index in range(scene_count):
-        item = selected[index % len(selected)]
-        passes = index // len(selected)
-        room = item["duration"] - segment
-        start = (passes * segment * 0.9) % room if passes and room > 0.5 else 0.0
+        item = selected[index]
+        start = 0.0
         clip = media_dir / f"scene-{index+1}.mp4"
         caption_file = media_dir / f"caption-{index+1}.txt"
         caption_file.write_text(item["scene_label"], encoding="utf-8")
