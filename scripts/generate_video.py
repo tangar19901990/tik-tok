@@ -126,10 +126,10 @@ def main():
     background = TEMP / "motion-background.mp4"
     events = create_voice(script, audio)
     duration = get_duration(audio)
-    write_ass(events, script, duration, subtitles)
+    write_ass(events, script, duration, subtitles, start_offset=1.2)
     research = topic.get('research', {})
     try:
-        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP)
+        visual_sources = build_visual_video(duration, background, topic['title'], research, TEMP, hook=topic.get('hook', ''))
     except Exception as exc:
         print(f"Stock footage unavailable ({exc}); using generated motion graphics")
         make_motion_background(duration, background, topic['title'])
