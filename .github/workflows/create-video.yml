@@ -29,6 +29,9 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
+      - name: Research current AI and technology news
+        run: python scripts/research_trends.py
+
       - name: Generate video
         run: python scripts/generate_video.py
 
