@@ -181,7 +181,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
 
     concat_file = media_dir / "concat.txt"
     concat_file.write_text(
-        "".join(f"file '{path.as_posix()}'\\n" for path in clip_paths),
+        "".join(f"file '{path.as_posix()}'\n" for path in clip_paths),
         encoding="utf-8",
     )
     subprocess.run([
