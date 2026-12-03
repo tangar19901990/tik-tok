@@ -22,6 +22,17 @@ def clean_text(value):
 
 
 def choose_topic():
+    research_file = OUTPUT / "trend_of_day.json"
+    if research_file.exists():
+        research = json.loads(research_file.read_text(encoding="utf-8"))
+        if research.get("research_mode") == "rss_news":
+            return {
+                "title": research["title"],
+                "hook": research["hook"],
+                "points": research["points"],
+                "ending": research["ending"],
+                "research": research
+            }
     topics = json.loads((ROOT / "config" / "topics.json").read_text(encoding="utf-8"))
     index = date.today().toordinal() % len(topics)
     return topics[index]
@@ -120,6 +131,7 @@ def main():
         "-shortest", "-movflags", "+faststart", str(output_file),
     ])
 
+    research = topic.get("research", {})
     metadata = {
         "date": date.today().isoformat(),
         "title": topic["title"],
@@ -127,6 +139,12 @@ def main():
         "voice": VOICE,
         "visual_style": "original animated abstract background",
         "video": output_file.name,
+        "research_mode": research.get("research_mode", "curated_fallback"),
+        "source": research.get("source"),
+        "source_url": research.get("source_url"),
+        "source_title_original": research.get("source_title_original"),
+        "source_published": research.get("published"),
+        "editor_note": research.get("editor_note", "Перевір факти перед публікацією.")
     }
     (OUTPUT / f"tiktok-{date.today().isoformat()}.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
