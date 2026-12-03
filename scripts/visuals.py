@@ -93,9 +93,15 @@ def commons_search(query):
         meta = info.get("extmetadata", {})
         license_name = clean_text(meta.get("LicenseShortName", {}).get("value", ""))
         license_url = clean_text(meta.get("LicenseUrl", {}).get("value", ""))
+        license_upper = license_name.upper()
         allowed = (
-            "CC0" in license_name or "Public domain" in license_name
-            or "CC BY" in license_name or "CC BY-SA" in license_name
+            license_upper.startswith("CC0")
+            or "PUBLIC DOMAIN" in license_upper
+            or (
+                license_upper.startswith("CC BY")
+                and "NC" not in license_upper
+                and "ND" not in license_upper
+            )
         )
         if not allowed:
             continue
