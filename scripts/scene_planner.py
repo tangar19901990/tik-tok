@@ -17,6 +17,36 @@ SCENE_MAP = [
     (("документ", "таблиц", "лист", "презентац"), "office productivity documents computer", "ПРОДУКТИВНІСТЬ"),
 ]
 
+CATEGORY_VARIANTS = {
+    "agent": [
+        ("AI agent robot computer workflow", "ШІ-АГЕНТИ"),
+        ("software testing computer screen code", "ТЕСТУВАННЯ"),
+        ("data analytics dashboard computer", "АНАЛІЗ ДАНИХ"),
+        ("robotics laboratory automation", "АВТОМАТИЗАЦІЯ"),
+        ("technology research computer lab", "ДОСЛІДЖЕННЯ"),
+        ("computer security monitoring system", "КОНТРОЛЬ СИСТЕМИ"),
+    ],
+    "models": [
+        ("artificial intelligence neural network", "НЕЙРОМЕРЕЖА"),
+        ("computer data processing server", "ОБЧИСЛЕННЯ"),
+        ("software code computer screen", "ПРОГРАМНИЙ КОД"),
+        ("technology research laboratory", "ДОСЛІДЖЕННЯ"),
+        ("digital analytics visualization", "АНАЛІТИКА"),
+    ],
+    "research": [
+        ("scientist computer laboratory research", "ДОСЛІДЖЕННЯ"),
+        ("computer data visualization", "АНАЛІЗ ДАНИХ"),
+        ("technology testing laboratory", "ТЕСТУВАННЯ"),
+        ("digital computer network", "ЦИФРОВА МЕРЕЖА"),
+    ],
+    "general": [
+        ("artificial intelligence technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
+        ("computer code software development", "ПРОГРАМНИЙ КОД"),
+        ("data center server infrastructure", "ЦЕНТР ДАНИХ"),
+        ("robot technology laboratory", "РОБОТОТЕХНІКА"),
+    ],
+}
+
 def build_scene_plan(title, script_parts, research=None):
     """Return up to eight distinct beats, each with its own search query."""
     parts = []
@@ -36,20 +66,19 @@ def build_scene_plan(title, script_parts, research=None):
         if not match:
             title_terms = (title or "").lower()
             match = next((item for item in SCENE_MAP if any(term in title_terms for term in item[0])), None)
+        category = (research or {}).get("category", "general")
+        variants = CATEGORY_VARIANTS.get(category, CATEGORY_VARIANTS["general"])
         if match:
             query, label = match[1], match[2]
+            # If every beat maps to the same broad category, vary the footage search.
+            if category in CATEGORY_VARIANTS and query == {
+                "agent": "AI agent automation computer workflow",
+                "models": "artificial intelligence neural network computer",
+                "research": "artificial intelligence research",
+            }.get(category):
+                query, label = variants[index % len(variants)]
         else:
-            category = (research or {}).get("category", "general")
-            fallbacks = {
-                "agent": ("AI automation digital assistant workflow", "АВТОМАТИЗАЦІЯ"),
-                "security": ("cybersecurity computer network protection", "ЦИФРОВА БЕЗПЕКА"),
-                "robotics": ("robotics technology laboratory", "РОБОТОТЕХНІКА"),
-                "chips": ("computer processor semiconductor technology", "ОБЧИСЛЕННЯ"),
-                "video": ("digital video production technology", "ЦИФРОВЕ ВИРОБНИЦТВО"),
-                "models": ("artificial intelligence computer research", "ШТУЧНИЙ ІНТЕЛЕКТ"),
-                "research": ("technology research laboratory computer", "ДОСЛІДЖЕННЯ"),
-            }
-            query, label = fallbacks.get(category, ("technology computer digital innovation", "ТЕХНОЛОГІЇ"))
+            query, label = variants[index % len(variants)]
         plan.append({
             "index": index + 1,
             "script_text": sentence,
