@@ -1,50 +1,43 @@
 # tik-tok — Ukrainian AI & Technology Content Factory
 
-A cloud prototype that creates one vertical Ukrainian short video per run, without paid video APIs or API keys.
+A cloud prototype that creates one vertical Ukrainian short video per run, using free Pexels stock footage and Edge TTS.
 
 ## Channel focus
 
-The channel covers practical AI and technology:
-- AI agents and automation
-- AI tools and productivity
-- deepfakes and digital safety
-- privacy, local AI and useful technology explainers
+Practical AI and technology: AI agents, automation, AI tools, productivity, deepfakes, digital safety, privacy, local AI and useful technology explainers.
 
 ## What it does
 
-1. Checks seven public RSS feeds for items published in the last 7 days.
-2. Ranks recent items by freshness, relevance and source weighting.
-3. Builds a short Ukrainian news introduction and records the original source URL. If no fresh items are found, it uses `config/topics.json`.
-4. Creates Ukrainian voiceover with Edge TTS.
-5. Generates an original animated abstract background with FFmpeg.
-6. Burns subtitles into a 1080×1920 MP4.
-7. Saves the MP4 and research metadata as a GitHub Actions artifact.
+1. Checks public RSS feeds for recent AI and technology news.
+2. Selects a topic and records its original source.
+3. Creates Ukrainian voiceover with Edge TTS.
+4. Searches Pexels for four relevant real-world video clips.
+5. Builds a 1080×1920 video with scene labels, transitions and Ukrainian subtitles.
+6. Saves the MP4 and source metadata as a GitHub Actions artifact.
 
-The workflow can be started manually or runs daily at 08:15 UTC.
+## One-time setup: free Pexels API key
 
-## Start it
+The Pexels API is free within its published limits. A free API key is required so the workflow can automatically search and download stock footage.
 
-1. Open the **Actions** tab in this repository.
-2. Select **Create Ukrainian TikTok video**.
-3. Press **Run workflow** and confirm.
-4. Wait for the run to finish successfully.
-5. Open the run, scroll to **Artifacts**, and download the MP4.
+1. Create/sign in to a free account at https://www.pexels.com/api/
+2. Request a free API key.
+3. In this GitHub repository open **Settings → Secrets and variables → Actions**.
+4. Choose **New repository secret**.
+5. Name: `PEXELS_API_KEY`; value: paste the key from Pexels.
+6. Save. Do not paste the key into chat or commit it into repository files.
 
-On iPhone, save the downloaded MP4 to Photos. Artifacts are kept for 7 days. The daily schedule consumes GitHub Actions minutes.
+## Run
+
+1. Open **Actions** → **Create Ukrainian TikTok video**.
+2. Press **Run workflow** and confirm.
+3. When the run finishes, download the MP4 from **Artifacts**.
+
+Artifacts are kept for 7 days. The workflow can also run daily at 08:15 UTC.
 
 ## Current limits
 
-- No Pexels key or other video API key is needed.
-- Visuals are original animated graphic backgrounds, not real-world stock footage or AI-generated filmed scenes.
-- News discovery uses public RSS feeds, not TikTok's internal trend data. This no-key version selects a recent story and creates a short Ukrainian introduction; it does not yet translate or fully summarize the article. Check the original source before publishing.
-- Ukrainian network voice synthesis requires internet access and depends on Edge TTS availability and terms.
+- Pexels stock footage is real video, not AI-generated footage. Clip relevance depends on the stock library search results.
+- Pexels API usage is subject to its free plan limits and terms.
+- RSS discovery is public technology-news discovery, not TikTok's internal trend data.
+- The script creates a short Ukrainian introduction and does not yet fully translate or fact-check the source article. Check the original source before publishing.
 - This prototype generates videos but does not publish them to TikTok. Public posting requires a supported publishing integration and user authorization.
-
-## Project structure
-
-- `.github/workflows/create-video.yml` — scheduled/manual cloud workflow
-- `config/feeds.json` — public RSS sources
-- `config/topics.json` — fallback topic templates
-- `scripts/research_trends.py` — news discovery and ranking
-- `scripts/generate_video.py` — voice, animation, subtitles and rendering
-- `requirements.txt` — Python dependencies
