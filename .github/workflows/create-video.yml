@@ -39,6 +39,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tiktok-video-${{ github.run_number }}
-          path: |\n            output/*.mp4\n            output/*.json
+          path: |
+            output/*.mp4
+            output/*.json
           if-no-files-found: error
           retention-days: 7
