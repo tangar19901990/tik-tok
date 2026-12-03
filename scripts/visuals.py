@@ -183,6 +183,10 @@ def build_visual_video(duration, target, title, research, temp_dir):
             if candidate["page_url"] in seen:
                 continue
             seen.add(candidate["page_url"])
+            relevance = candidate_relevance(candidate, relevance_terms)
+            if relevance < 1:
+                print(f"Commons video rejected as unrelated: {candidate['title']}")
+                continue
             path = media_dir / f"source-{len(selected)+1}{Path(urllib.parse.urlparse(candidate['url']).path).suffix or '.video'}"
             try:
                 download_video(candidate["url"], path)
@@ -197,6 +201,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
             candidate["scene_label"] = label
             candidate["search_query"] = query
             candidate["duration"] = clip_length
+            candidate["relevance_score"] = relevance
             selected.append(candidate)
             break
         if len(selected) >= 4:
@@ -204,7 +209,7 @@ def build_visual_video(duration, target, title, research, temp_dir):
 
     if not selected:
         raise RuntimeError(
-            "Wikimedia Commons returned no usable openly licensed videos. "
+            "Wikimedia Commons returned no relevant usable openly licensed videos. "
             "No static placeholder will be generated."
         )
 
@@ -256,5 +261,6 @@ def build_visual_video(duration, target, title, research, temp_dir):
         "license": item["license"],
         "license_url": item["license_url"],
         "search_query": item["search_query"],
-        "scene_label": item["scene_label"],\n        "relevance_score": item["relevance_score"],
+        "scene_label": item["scene_label"],
+        "relevance_score": item["relevance_score"],
     } for item in selected]
