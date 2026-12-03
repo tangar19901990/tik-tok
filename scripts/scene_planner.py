@@ -31,8 +31,11 @@ def build_scene_plan(title, script_parts, research=None):
 
     plan = []
     for index, sentence in enumerate(parts):
-        haystack = f"{title or ''} {sentence}".lower()
+        haystack = sentence.lower()
         match = next((item for item in SCENE_MAP if any(term in haystack for term in item[0])), None)
+        if not match:
+            title_terms = (title or "").lower()
+            match = next((item for item in SCENE_MAP if any(term in title_terms for term in item[0])), None)
         if match:
             query, label = match[1], match[2]
         else:
