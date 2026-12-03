@@ -7,6 +7,7 @@ from pathlib import Path
 
 import edge_tts
 from captions import write_ass
+from script_writer import apply_to_topic
 from visuals import build_visual_video
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,7 +114,7 @@ def make_motion_background(duration, target, headline):
 def main():
     OUTPUT.mkdir(exist_ok=True)
     TEMP.mkdir(exist_ok=True)
-    topic = choose_topic()
+    topic = apply_to_topic(choose_topic())
     script = make_script(topic)
     print(f"Selected topic: {topic['title']}")
 
@@ -148,7 +149,8 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "visual_style": "openly licensed Wikimedia Commons video scenes with captions and transitions",
+        "visual_style": "openly licensed stock footage (Pixabay / Wikimedia Commons) with word-synced captions",
+        "script_writer": topic.get("script_writer", "template"),
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),

@@ -1,0 +1,95 @@
+"""Short Ukrainian video script from a news item, written by Claude.
+
+Uses only the Anthropic HTTP API (no extra dependencies). Any failure returns
+None so the caller keeps the existing template script.
+"""
+import json
+import os
+import re
+import urllib.request
+
+API_URL = "https://api.anthropic.com/v1/messages"
+MODELS = [m for m in (os.environ.get("ANTHROPIC_MODEL", "").strip(),
+                      "claude-sonnet-5-5", "claude-haiku-5-5") if m]
+
+SYSTEM = """Ти сценарист коротких вертикальних відео про ШІ та технології для української аудиторії.
+Пиши за новиною, яку дає користувач. Правила:
+- Використовуй ТІЛЬКИ факти із заголовка та опису. Нічого не вигадуй: жодних чисел, імен, назв, цитат, дат, яких там немає. Якщо опис бідний, говори загальніше, але чесно.
+- Мова: жива розмовна українська, короткі речення (до 14 слів).
+- Весь текст кирилицею, без жодної латиниці: назви компаній і продуктів передавай за вимовою (OpenAI → «Оупен-ЕйАй», Anthropic → «Антропік», AI → «ШІ»). Цифри можна писати цифрами.
+- Структура: hook (1 речення, чіпляє увагу, питання або несподіваний факт), 3 пункти (по 1–2 коротких речення, суть новини і чому це важливо), ending (1 речення із закликом підписатися або зберегти).
+- Загалом 55–80 слів.
+- Без емодзі, без хештегів, без слів «у цьому відео».
+Відповідай ЛИШЕ JSON без пояснень і без markdown: {"hook": "...", "points": ["...", "...", "..."], "ending": "..."}"""
+
+
+def _call(model, user_text, api_key):
+    body = json.dumps({
+        "model": model,
+        "max_tokens": 700,
+        "system": SYSTEM,
+        "messages": [{"role": "user", "content": user_text}],
+    }).encode("utf-8")
+    request = urllib.request.Request(API_URL, data=body, headers={
+        "content-type": "application/json",
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+    })
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+
+
+def _parse(text):
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    start, end = text.find("{"), text.rfind("}")
+    data = json.loads(text[start:end + 1])
+    hook = str(data["hook"]).strip()
+    ending = str(data["ending"]).strip()
+    points = [str(p).strip() for p in data["points"] if str(p).strip()]
+    if not hook or not ending or not 2 <= len(points) <= 4:
+        raise ValueError("wrong structure")
+    words = len(" ".join([hook, *points, ending]).split())
+    if not 35 <= words <= 110:
+        raise ValueError(f"bad length: {words} words")
+    if re.search(r"[A-Za-z]{2,}", " ".join([hook, *points, ending])):
+        raise ValueError("Latin letters in text")
+    return {"hook": hook, "points": points, "ending": ending}
+
+
+def write_script(research):
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not api_key or not research:
+        return None
+    user_text = (
+        f"Заголовок: {research.get('source_title_original') or research.get('title')}\n"
+        f"Опис: {research.get('source_summary_original') or '(немає)'}\n"
+        f"Джерело: {research.get('source', '')}"
+    )
+    problem = ""
+    for attempt in range(2):
+        prompt = user_text + (f"\n\nПопередня спроба відхилена: {problem}. Виправ." if problem else "")
+        for model in MODELS:
+            try:
+                return _parse(_call(model, prompt, api_key))
+            except (ValueError, KeyError, json.JSONDecodeError) as exc:
+                problem = str(exc)
+                break  # content problem: retry with feedback on the same pass
+            except Exception as exc:  # network/auth/model error: try next model
+                print(f"Claude script: {model} failed: {exc}")
+        else:
+            return None
+    return None
+
+
+def apply_to_topic(topic):
+    """Replace template hook/points/ending with a Claude-written script."""
+    result = write_script(topic.get("research"))
+    if result:
+        topic.update(result)
+        topic["script_writer"] = "claude"
+        print("Script written by Claude")
+    else:
+        topic["script_writer"] = "template"
+        print("Script: using template (no Claude result)")
+    return topic
