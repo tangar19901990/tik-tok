@@ -275,6 +275,10 @@ EXTRA_SEARCHES = [
     ("programmer coding computer", "КОД І ДАНІ"),
     ("digital network abstract", "ЦИФРОВА МЕРЕЖА"),
     ("robot technology", "РОБОТИ"),
+    ("abstract 3d render dark", "АБСТРАКТНИЙ РЕНДЕР"),
+    ("neon light abstract", "НЕОНОВІ СИСТЕМИ"),
+    ("particles abstract dark", "ЦИФРОВІ ЧАСТИНКИ"),
+    ("hologram interface", "ГОЛОГРАФІЧНИЙ ІНТЕРФЕЙС"),
 ]
 GENERIC_TERMS = {
     "artificial", "intelligence", "computer", "robot", "technology", "digital",
