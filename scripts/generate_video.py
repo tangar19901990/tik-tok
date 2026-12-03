@@ -156,7 +156,7 @@ def main():
         "title": topic["title"],
         "script": script,
         "voice": VOICE,
-        "visual_style": "four Pexels stock-video scenes with captions and transitions",
+        "visual_style": "openly licensed Wikimedia Commons video scenes with captions and transitions",
         "visual_sources": visual_sources,
         "video": output_file.name,
         "research_mode": research.get("research_mode", "curated_fallback"),
