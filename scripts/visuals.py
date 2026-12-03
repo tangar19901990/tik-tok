@@ -1,153 +1,175 @@
 import json
-import os
 import re
 import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-API = "https://api.pexels.com/videos/search"
+API = "https://commons.wikimedia.org/w/api.php"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 SEARCHES = {
     "agent": [
-        ("humanoid robot technology", "ШІ-АГЕНТИ"),
-        ("data center server room", "АВТОМАТИЗАЦІЯ"),
-        ("robotics laboratory", "ЯК ЦЕ ПРАЦЮЄ"),
-        ("artificial intelligence computer", "ЩО ЦЕ ЗМІНЮЄ"),
+        ("robot artificial intelligence", "ШІ-АГЕНТИ"),
+        ("data center server", "АВТОМАТИЗАЦІЯ"),
+        ("robotics laboratory", "РОБОТОТЕХНІКА"),
+        ("computer technology", "НОВІ МОЖЛИВОСТІ"),
     ],
     "models": [
-        ("artificial intelligence technology", "НОВА МОДЕЛЬ ШІ"),
-        ("computer neural network", "НЕЙРОМЕРЕЖА"),
-        ("data center server room", "ОБЧИСЛЕННЯ"),
-        ("scientist computer laboratory", "ДОСЛІДЖЕННЯ"),
+        ("artificial intelligence computer", "НОВА МОДЕЛЬ ШІ"),
+        ("neural network computer", "НЕЙРОМЕРЕЖА"),
+        ("data center server", "ОБЧИСЛЕННЯ"),
+        ("science laboratory computer", "ДОСЛІДЖЕННЯ"),
     ],
     "video": [
-        ("cinematic video production camera", "ГЕНЕРАЦІЯ ВІДЕО"),
+        ("video production camera", "ГЕНЕРАЦІЯ ВІДЕО"),
         ("virtual reality technology", "ЦИФРОВІ СВІТИ"),
-        ("motion capture studio", "РУХ І АНІМАЦІЯ"),
-        ("digital art technology", "ТВОРЧІ МОЖЛИВОСТІ"),
+        ("motion capture", "РУХ І АНІМАЦІЯ"),
+        ("digital technology", "ТВОРЧІ МОЖЛИВОСТІ"),
     ],
     "security": [
-        ("cybersecurity computer server", "ЦИФРОВА БЕЗПЕКА"),
-        ("data center server room", "ЗАХИСТ ДАНИХ"),
-        ("computer network technology", "МЕРЕЖЕВА ІНФРАСТРУКТУРА"),
-        ("biometric security technology", "ПЕРЕВІРКА ДОСТУПУ"),
+        ("cyber security computer", "ЦИФРОВА БЕЗПЕКА"),
+        ("data center server", "ЗАХИСТ ДАНИХ"),
+        ("computer network", "МЕРЕЖЕВА ІНФРАСТРУКТУРА"),
+        ("biometric security", "ПЕРЕВІРКА ДОСТУПУ"),
     ],
     "robotics": [
-        ("industrial robot arm factory", "РОБОТИ ВЖЕ ПРАЦЮЮТЬ"),
-        ("humanoid robot technology", "ГУМАНОЇДНІ РОБОТИ"),
-        ("robotics research laboratory", "РОЗРОБКА"),
-        ("autonomous vehicle technology", "АВТОНОМНІ СИСТЕМИ"),
+        ("industrial robot factory", "РОБОТИ ВЖЕ ПРАЦЮЮТЬ"),
+        ("humanoid robot", "ГУМАНОЇДНІ РОБОТИ"),
+        ("robotics research", "РОЗРОБКА"),
+        ("autonomous vehicle", "АВТОНОМНІ СИСТЕМИ"),
     ],
     "chips": [
-        ("semiconductor chip manufacturing", "НОВІ ЧИПИ"),
-        ("microchip processor macro", "МІКРОСХЕМИ"),
-        ("computer processor technology", "ОБЧИСЛЮВАЛЬНА ПОТУЖНІСТЬ"),
-        ("data center server room", "ІНФРАСТРУКТУРА ШІ"),
+        ("semiconductor manufacturing", "НОВІ ЧИПИ"),
+        ("microchip processor", "МІКРОСХЕМИ"),
+        ("computer processor", "ОБЧИСЛЮВАЛЬНА ПОТУЖНІСТЬ"),
+        ("data center", "ІНФРАСТРУКТУРА ШІ"),
     ],
     "research": [
-        ("artificial intelligence research laboratory", "ДОСЛІДЖЕННЯ ШІ"),
+        ("artificial intelligence research", "ДОСЛІДЖЕННЯ ШІ"),
         ("scientist computer laboratory", "НАУКОВЦІ"),
-        ("computer neural network technology", "НЕЙРОМЕРЕЖІ"),
-        ("data visualization technology", "РЕЗУЛЬТАТИ"),
+        ("neural network", "НЕЙРОМЕРЕЖІ"),
+        ("data visualization", "РЕЗУЛЬТАТИ"),
     ],
     "general": [
         ("artificial intelligence technology", "ШТУЧНИЙ ІНТЕЛЕКТ"),
-        ("robot technology cinematic", "РОБОТИ"),
-        ("data center server room", "ТЕХНОЛОГІЧНА ІНФРАСТРУКТУРА"),
+        ("robot technology", "РОБОТИ"),
+        ("data center server", "ТЕХНОЛОГІЧНА ІНФРАСТРУКТУРА"),
         ("digital technology laboratory", "НОВІ РІШЕННЯ"),
     ],
 }
 
+VIDEO_EXTENSIONS = (".webm", ".ogv", ".ogg", ".mp4", ".mov")
+
 
 def clean_text(value):
-    return re.sub(r"\s+", " ", str(value or "")).strip()
+    return re.sub(r"\\s+", " ", str(value or "")).strip()
 
 
-def pexels_search(query, api_key):
-    params = urllib.parse.urlencode({"query": query, "per_page": 15})
+def commons_search(query):
+    params = {
+        "action": "query",
+        "format": "json",
+        "generator": "search",
+        "gsrnamespace": 6,
+        "gsrlimit": 20,
+        "gsrsearch": f"filetype:video {query}",
+        "prop": "imageinfo",
+        "iiprop": "url|extmetadata",
+    }
     request = urllib.request.Request(
-        API + "?" + params,
-        headers={"Authorization": api_key, "User-Agent": "GT-AI-Content-Factory/2.0"},
+        API + "?" + urllib.parse.urlencode(params),
+        headers={"User-Agent": "GT-AI-Content-Factory/2.1 (video research)"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         data = json.loads(response.read().decode("utf-8"))
 
-    videos = []
-    for video in data.get("videos", []):
-        files = [
-            f for f in video.get("video_files", [])
-            if f.get("link") and f.get("width", 0) >= 720 and f.get("height", 0) >= 720
-        ]
-        if not files:
+    results = []
+    for page in data.get("query", {}).get("pages", {}).values():
+        info = (page.get("imageinfo") or [{}])[0]
+        url = info.get("url", "")
+        if not url.lower().split("?")[0].endswith(VIDEO_EXTENSIONS):
             continue
-        # Prefer the highest-resolution MP4 rendition without selecting huge originals.
-        mp4s = [f for f in files if f.get("file_type") == "video/mp4"] or files
-        chosen = sorted(mp4s, key=lambda f: (f.get("width", 0) * f.get("height", 0), f.get("width", 0)))[-1]
-        videos.append({
-            "id": video.get("id"),
-            "url": chosen["link"],
-            "page_url": video.get("url", ""),
-            "photographer": video.get("user", {}).get("name", "Pexels contributor"),
-            "duration": video.get("duration", 0),
-            "width": chosen.get("width", 0),
-            "height": chosen.get("height", 0),
+        meta = info.get("extmetadata", {})
+        license_name = clean_text(meta.get("LicenseShortName", {}).get("value", ""))
+        license_url = clean_text(meta.get("LicenseUrl", {}).get("value", ""))
+        allowed = (
+            "CC0" in license_name or "Public domain" in license_name
+            or "CC BY" in license_name or "CC BY-SA" in license_name
+        )
+        if not allowed:
+            continue
+        results.append({
+            "title": page.get("title", ""),
+            "url": url,
+            "page_url": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(page.get("title", "").replace(" ", "_")),
+            "artist": clean_text(meta.get("Artist", {}).get("value", "Author not listed")),
+            "license": license_name,
+            "license_url": license_url,
         })
-    return videos
+    return results
 
 
 def download_video(url, target):
-    request = urllib.request.Request(url, headers={"User-Agent": "GT-AI-Content-Factory/2.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    request = urllib.request.Request(url, headers={"User-Agent": "GT-AI-Content-Factory/2.1"})
+    with urllib.request.urlopen(request, timeout=90) as response:
         data = response.read()
     if len(data) < 100_000:
-        raise ValueError("Stock video file is unexpectedly small")
+        raise ValueError("Video file is unexpectedly small")
     target.write_bytes(data)
 
 
-def build_visual_video(duration, target, title, research, temp_dir):
-    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError(
-            "Missing PEXELS_API_KEY. Add a free Pexels API key as the GitHub Actions secret PEXELS_API_KEY."
-        )
+def video_duration(path):
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    return float(result.stdout.strip())
 
+
+def build_visual_video(duration, target, title, research, temp_dir):
     category = (research or {}).get("category", "general")
     searches = SEARCHES.get(category, SEARCHES["general"])
-    media_dir = Path(temp_dir) / "stock-video"
+    media_dir = Path(temp_dir) / "commons-video"
     media_dir.mkdir(parents=True, exist_ok=True)
     selected = []
     seen = set()
 
     for query, label in searches:
         try:
-            candidates = pexels_search(query, api_key)
+            candidates = commons_search(query)
         except Exception as exc:
-            print(f"Pexels search unavailable for '{query}': {exc}")
+            print(f"Wikimedia Commons search unavailable for '{query}': {exc}")
             continue
-        # Prefer clips long enough for a scene and avoid duplicate source clips.
-        candidates.sort(key=lambda v: (v["duration"] >= 5, v["width"] * v["height"]), reverse=True)
         for candidate in candidates:
-            if candidate["id"] in seen:
+            if candidate["page_url"] in seen:
                 continue
-            seen.add(candidate["id"])
-            path = media_dir / f"source-{len(selected)+1}.mp4"
+            seen.add(candidate["page_url"])
+            path = media_dir / f"source-{len(selected)+1}{Path(urllib.parse.urlparse(candidate['url']).path).suffix or '.video'}"
             try:
                 download_video(candidate["url"], path)
+                clip_length = video_duration(path)
+                if clip_length < 3:
+                    raise ValueError("Video is shorter than 3 seconds")
             except Exception as exc:
-                print(f"Stock video download skipped: {exc}")
+                print(f"Commons video skipped: {exc}")
+                path.unlink(missing_ok=True)
                 continue
             candidate["local_path"] = str(path)
             candidate["scene_label"] = label
             candidate["search_query"] = query
+            candidate["duration"] = clip_length
             selected.append(candidate)
             break
         if len(selected) >= 4:
             break
 
     if not selected:
-        raise RuntimeError("Pexels returned no usable stock videos. No static placeholder will be generated.")
+        raise RuntimeError(
+            "Wikimedia Commons returned no usable openly licensed videos. "
+            "No static placeholder will be generated."
+        )
 
     segment = duration / len(selected)
     clip_paths = []
@@ -170,18 +192,17 @@ def build_visual_video(duration, target, title, research, temp_dir):
             f"fade=t=out:st={fade_out_start:.3f}:d=0.28,"
             "format=yuv420p"
         )
-        command = [
+        subprocess.run([
             "ffmpeg", "-y", "-stream_loop", "-1", "-i", item["local_path"],
             "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
             "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
             "-pix_fmt", "yuv420p", str(clip),
-        ]
-        subprocess.run(command, check=True)
+        ], check=True)
         clip_paths.append(clip)
 
     concat_file = media_dir / "concat.txt"
     concat_file.write_text(
-        "".join(f"file '{path.as_posix()}'\n" for path in clip_paths),
+        "".join(f"file '{path.as_posix()}'\\n" for path in clip_paths),
         encoding="utf-8",
     )
     subprocess.run([
@@ -191,11 +212,12 @@ def build_visual_video(duration, target, title, research, temp_dir):
     ], check=True)
 
     return [{
-        "provider": "Pexels",
-        "video_id": item["id"],
+        "provider": "Wikimedia Commons",
+        "source_title": item["title"],
         "page_url": item["page_url"],
-        "photographer": item["photographer"],
+        "author": item["artist"],
+        "license": item["license"],
+        "license_url": item["license_url"],
         "search_query": item["search_query"],
         "scene_label": item["scene_label"],
-        "source_resolution": f'{item["width"]}x{item["height"]}',
     } for item in selected]
