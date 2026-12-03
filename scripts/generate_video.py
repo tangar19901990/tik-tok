@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 import edge_tts
+from ffmpeg_paths import ff_path
 from captions import write_ass
 from music import make_music
 from script_writer import apply_to_topic
@@ -83,7 +84,7 @@ def make_motion_background(duration, target, headline):
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     headline_file = target.parent / "headline.txt"
     headline_file.write_text(clean_text(headline).upper(), encoding="utf-8")
-    headline_path = str(headline_file.resolve()).replace("\\", "/").replace(":", "\\:")
+    headline_path = ff_path(headline_file)
     filters = [
         "drawgrid=width=90:height=90:thickness=1:color=0x29476B@0.28",
         "drawbox=x=0:y='mod(t*170,2100)-180':w=1080:h=5:color=0x00D9FF@0.52:t=fill",
@@ -135,7 +136,7 @@ def main():
         visual_sources = [{"provider": "generated motion graphics"}]
 
     music = TEMP / "music.wav"
-    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.8"))
+    music_volume = float(os.environ.get("MUSIC_VOLUME", "0.14"))
     use_music = music_volume > 0
     if use_music:
         try:
@@ -145,7 +146,7 @@ def main():
             use_music = False
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
-    subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
+    subtitle_path = ff_path(subtitles)
     command = ["ffmpeg", "-y", "-i", str(background), "-i", str(audio)]
     if use_music:
         command += ["-i", str(music), "-filter_complex",
