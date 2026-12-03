@@ -18,7 +18,7 @@ def run(command):
 
 
 def clean_text(value):
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def choose_topic():
@@ -69,7 +69,7 @@ def make_subtitles(text, duration, target):
         end = duration if index == len(chunks) else cursor + duration * weight / total
         lines.extend([str(index), f"{stamp(start)} --> {stamp(end)}", chunk, ""])
         cursor = end
-    target.write_text("\\n".join(lines), encoding="utf-8")
+    target.write_text("\n".join(lines), encoding="utf-8")
 
 
 def make_motion_background(duration, target):
@@ -106,7 +106,7 @@ def main():
     make_motion_background(duration, background)
 
     output_file = OUTPUT / f"tiktok-{date.today().isoformat()}.mp4"
-    subtitle_path = str(subtitles.resolve()).replace("\\\\", "/").replace(":", "\\\\:")
+    subtitle_path = str(subtitles.resolve()).replace("\\", "/").replace(":", "\\:")
     vf = (
         f"subtitles='{subtitle_path}':force_style='FontName=DejaVu Sans,"
         "FontSize=19,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,"
