@@ -48,7 +48,7 @@ def make_script(topic):
     if len(points) < 3:
         raise RuntimeError("Script rejected: fewer than 3 factual story beats.")
     script = " ".join(clean_text(part) for part in [topic["hook"], *points, topic["ending"]])
-    words = re.findall(r"\\b[\\w’'-]+\\b", script, flags=re.UNICODE)
+    words = re.findall(r"\b[\w’'-]+\b", script, flags=re.UNICODE)
     if len(words) < 45:
         raise RuntimeError(f"Script rejected: only {len(words)} words; at least 45 are required.")
     return script
