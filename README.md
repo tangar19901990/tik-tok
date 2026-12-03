@@ -35,7 +35,7 @@ On iPhone, save the downloaded MP4 to Photos. Artifacts are kept for 7 days. The
 
 - No Pexels key or other video API key is needed.
 - Visuals are original animated graphic backgrounds, not real-world stock footage or AI-generated filmed scenes.
-- Topics are curated templates; live trend research and dynamic AI script generation are not implemented yet.
+- News discovery uses public RSS feeds, not TikTok's internal trend data. The current no-key version selects a recent story and creates a short Ukrainian intro; it does not yet translate or fully summarize the source article. Check the original source before publishing.
 - Ukrainian network voice synthesis requires internet access and depends on Edge TTS availability and terms.
 - This prototype generates videos but does not publish them to TikTok. Public posting requires a supported publishing integration and user authorization.
 
