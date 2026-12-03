@@ -353,4 +353,39 @@ def build_visual_video(duration, target, title, research, temp_dir, script_parts
             f"drawtext=fontfile={FONT}:textfile='{caption_path}':"
             "fontsize=48:fontcolor=white:x=(w-text_w)/2:y=78:"
             "shadowcolor=black:shadowx=2:shadowy=2,"
+            "drawbox=x=65:y=1800:w=950:h=5:color=0xFFFFFF@0.25:t=fill,"
+            f"drawbox=x=65:y=1800:w={round(950 * (index + 1) / scene_count)}:h=5:"
+            "color=0xF5C518@0.95:t=fill,"
+            f"{fades}format=yuv420p"
+        )
+        subprocess.run([
+            "ffmpeg", "-y", "-stream_loop", "-1", "-i", item["local_path"],
+            "-t", f"{segment:.3f}", "-vf", filters, "-frames:v", str(frames),
+            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+            "-pix_fmt", "yuv420p", str(clip),
+        ], check=True)
+        clip_paths.append(clip)
 
+    concat_file = media_dir / "concat.txt"
+    concat_file.write_text(
+        "".join("file '" + path.as_posix() + "'\n" for path in clip_paths),
+        encoding="utf-8",
+    )
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "-pix_fmt", "yuv420p", str(target),
+    ], check=True)
+
+    return [{
+        "provider": item["provider"],
+        "source_title": item["title"],
+        "page_url": item["page_url"],
+        "author": item["artist"],
+        "license": item["license"],
+        "license_url": item["license_url"],
+        "search_query": item["search_query"],
+        "scene_label": item["scene_label"],
+        "script_text": item["script_text"],
+        "relevance_score": item["relevance_score"],
+    } for item in selected]
