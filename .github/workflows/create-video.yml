@@ -1,6 +1,9 @@
 name: Create Ukrainian TikTok video
 
 on:
+  push:
+    branches:
+      - "integration/quality-*"
   workflow_dispatch:
   schedule:
     - cron: "15 8 * * *"
@@ -39,6 +42,7 @@ jobs:
         run: python scripts/generate_video.py
 
       - name: Send to Telegram
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
