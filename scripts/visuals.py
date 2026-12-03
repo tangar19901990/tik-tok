@@ -414,7 +414,7 @@ def build_visual_video(duration, target, title, research, temp_dir, hook='', poi
     step = 0.06 / frames
     clip_paths = []
     if unique_count >= 8 and unique_count >= scene_count:
-        stock_slots = set(range(scene_count))
+        stock_slots = set(range(1, scene_count))
     elif unique_count:
         stock_slots = {round((i + 1) * scene_count / (unique_count + 1)) for i in range(unique_count)}
         stock_slots.discard(0)
