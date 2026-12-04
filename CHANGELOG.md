@@ -37,3 +37,11 @@
 - Тесты: `tests/test_tire_size.py` (6), `tests/test_offer_validation.py` (16), `tests/test_offers.py` (10), `tests/test_imports.py` (23) — всего 55 новых.
 - Полный набор: 94 теста, OK. F001–F004 тесты проходят без изменений.
 - Исправлений в F001–F004 код не требовал; изменена только строка `MIGRATIONS` в `app/db.py` (добавлена миграция 2).
+
+### F006 — нормализация розмірів, брендів і моделей (implemented)
+- Миграция 3 `add_offer_keys` в `app/db.py`: ключевые колонки и индексы; перед ней резервная копия `pre-migration`.
+- Добавлены `app/normalization.py` (бренд и модель), `app/offer_keys.py` (безопасный бекфіл существующих строк). Изменены `app/tire_size.py` (`parse_tire_size_parts`), `app/offer_validation.py`, `app/offers.py`.
+- Возможные дубликаты сравниваются по нормализованным ключам; при отсутствии бренда или модели не проверяются (строже F005).
+- Точные дубликаты и поведение CSV/ручного ввода не изменены.
+- Тесты: `tests/test_tire_size.py` (11), `tests/test_normalization.py` (10), `tests/test_offer_keys.py` (7), `tests/test_offers.py` (+14 новых; ожидаемые списки миграций обновлены до `[1, 2, 3]` и `[2, 3]`).
+- Полный набор: 130 тестов, OK.

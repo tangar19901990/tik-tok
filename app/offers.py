@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 
 from app.offer_validation import CONDITIONS, validate_offer
-from app.tire_size import parse_tire_size
+from app.tire_size import parse_tire_size_parts
 
 NEW_CONDITIONS = ("new",)
 USED_CONDITIONS = ("used_inspected", "used_uninspected")
@@ -10,10 +10,6 @@ USED_CONDITIONS = ("used_inspected", "used_uninspected")
 
 def _now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _fold(text):
-    return (text or "").strip().casefold()
 
 
 def summarize(statuses):
@@ -75,25 +71,23 @@ def _find_exact_duplicate(conn, clean):
 
 
 def _find_possible_duplicate(conn, clean):
-    if not (clean["brand"] or clean["model"]):
+    if not (clean["brand_key"] and clean["model_key"]):
         return None
-    candidates = conn.execute(
-        "SELECT id, brand, model FROM offers WHERE size_normalized = ? AND condition = ? AND price_minor = ? "
-        "AND currency = ? AND quantity = ? AND source_name <> ? ORDER BY id",
+    row = conn.execute(
+        "SELECT id FROM offers WHERE size_key = ? AND brand_key = ? AND model_key = ? AND condition = ? "
+        "AND price_minor = ? AND currency = ? AND quantity = ? AND source_name <> ? ORDER BY id LIMIT 1",
         (
-            clean["size_normalized"],
+            clean["size_key"],
+            clean["brand_key"],
+            clean["model_key"],
             clean["condition"],
             clean["price_minor"],
             clean["currency"],
             clean["quantity"],
             clean["source_name"],
         ),
-    ).fetchall()
-    key = (_fold(clean["brand"]), _fold(clean["model"]))
-    for offer_id, brand, model in candidates:
-        if (_fold(brand), _fold(model)) == key:
-            return offer_id
-    return None
+    ).fetchone()
+    return row[0] if row else None
 
 
 def store_offer(conn, import_id, row_number, clean, raw, warnings):
@@ -109,32 +103,42 @@ def store_offer(conn, import_id, row_number, clean, raw, warnings):
 
     possible_id = _find_possible_duplicate(conn, clean)
     status = "possible_duplicate" if possible_id is not None else "imported"
+    row = {
+        "import_id": import_id,
+        "source_row_number": row_number,
+        "source_name": clean["source_name"],
+        "source_listing_id": clean["source_listing_id"],
+        "source_url": clean["source_url"],
+        "title_raw": clean["title_raw"],
+        "brand": clean["brand"],
+        "model": clean["model"],
+        "size_raw": clean["size_raw"],
+        "size_normalized": clean["size_normalized"],
+        "size_key": clean["size_key"],
+        "width_mm": clean["width_mm"],
+        "aspect": clean["aspect"],
+        "rim": clean["rim"],
+        "size_suffix": clean["size_suffix"],
+        "load_index": clean["load_index"],
+        "speed_index": clean["speed_index"],
+        "brand_raw": clean["brand_raw"],
+        "brand_key": clean["brand_key"],
+        "model_raw": clean["model_raw"],
+        "model_key": clean["model_key"],
+        "condition": clean["condition"],
+        "price_minor": clean["price_minor"],
+        "currency": clean["currency"],
+        "quantity": clean["quantity"],
+        "price_is_per": clean["price_is_per"],
+        "raw_json": json.dumps(raw, ensure_ascii=False, sort_keys=True),
+        "duplicate_status": "possible" if possible_id is not None else "none",
+        "duplicate_of_id": possible_id,
+        "created_at": _now_iso(),
+    }
+    columns = list(row)
     cursor = conn.execute(
-        "INSERT INTO offers (import_id, source_row_number, source_name, source_listing_id, source_url, "
-        "title_raw, brand, model, size_raw, size_normalized, condition, price_minor, currency, quantity, "
-        "price_is_per, raw_json, duplicate_status, duplicate_of_id, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            import_id,
-            row_number,
-            clean["source_name"],
-            clean["source_listing_id"],
-            clean["source_url"],
-            clean["title_raw"],
-            clean["brand"],
-            clean["model"],
-            clean["size_raw"],
-            clean["size_normalized"],
-            clean["condition"],
-            clean["price_minor"],
-            clean["currency"],
-            clean["quantity"],
-            clean["price_is_per"],
-            json.dumps(raw, ensure_ascii=False, sort_keys=True),
-            "possible" if possible_id is not None else "none",
-            possible_id,
-            _now_iso(),
-        ),
+        f"INSERT INTO offers ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",
+        [row[column] for column in columns],
     )
     return {
         "status": status,
@@ -162,12 +166,21 @@ def add_manual_offer(conn, data):
     return result
 
 
-def find_offers(conn, *, size=None, condition=None):
+def find_offers(conn, *, size=None, condition=None, width=None, aspect=None, rim=None):
     clauses = []
     params = []
     if size is not None:
-        clauses.append("size_normalized = ?")
-        params.append(parse_tire_size(size))
+        clauses.append("size_key = ?")
+        params.append(parse_tire_size_parts(size)["canonical"])
+    if width is not None:
+        clauses.append("width_mm = ?")
+        params.append(width)
+    if aspect is not None:
+        clauses.append("aspect = ?")
+        params.append(aspect)
+    if rim is not None:
+        clauses.append("rim = ?")
+        params.append(rim)
     if condition is not None:
         if condition == "new":
             values = NEW_CONDITIONS
@@ -180,15 +193,12 @@ def find_offers(conn, *, size=None, condition=None):
         clauses.append(f"condition IN ({', '.join('?' * len(values))})")
         params.extend(values)
 
-    sql = (
-        "SELECT id, import_id, size_normalized, condition, price_minor, currency, quantity, "
-        "brand, model, source_name, source_url FROM offers"
+    columns = (
+        "id", "import_id", "size_normalized", "width_mm", "aspect", "rim", "condition",
+        "price_minor", "currency", "quantity", "brand", "model", "source_name", "source_url",
     )
+    sql = f"SELECT {', '.join(columns)} FROM offers"
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
     sql += " ORDER BY price_minor, id"
-    columns = (
-        "id", "import_id", "size_normalized", "condition", "price_minor", "currency",
-        "quantity", "brand", "model", "source_name", "source_url",
-    )
     return [dict(zip(columns, row)) for row in conn.execute(sql, params).fetchall()]

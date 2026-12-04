@@ -2,6 +2,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.offer_keys import backfill_offer_keys
+
 Migration = tuple[int, str, tuple[str, ...]]
 
 _CREATE_SETTINGS = (
@@ -61,9 +63,26 @@ _CREATE_IMPORTS_AND_OFFERS = (
     "CREATE INDEX idx_offers_possible ON offers (size_normalized, condition, price_minor, currency, quantity)",
 )
 
+_ADD_OFFER_KEYS = (
+    "ALTER TABLE offers ADD COLUMN width_mm INTEGER",
+    "ALTER TABLE offers ADD COLUMN aspect INTEGER",
+    "ALTER TABLE offers ADD COLUMN rim REAL",
+    "ALTER TABLE offers ADD COLUMN size_suffix TEXT",
+    "ALTER TABLE offers ADD COLUMN size_key TEXT",
+    "ALTER TABLE offers ADD COLUMN load_index TEXT",
+    "ALTER TABLE offers ADD COLUMN speed_index TEXT",
+    "ALTER TABLE offers ADD COLUMN brand_raw TEXT",
+    "ALTER TABLE offers ADD COLUMN brand_key TEXT",
+    "ALTER TABLE offers ADD COLUMN model_raw TEXT",
+    "ALTER TABLE offers ADD COLUMN model_key TEXT",
+    "CREATE INDEX idx_offers_size_brand_model ON offers (size_key, brand_key, model_key)",
+    "CREATE INDEX idx_offers_width_aspect_rim ON offers (width_mm, aspect, rim)",
+)
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_settings", _CREATE_SETTINGS),
     (2, "create_imports_and_offers", _CREATE_IMPORTS_AND_OFFERS),
+    (3, "add_offer_keys", _ADD_OFFER_KEYS),
 )
 
 _CREATE_SCHEMA_MIGRATIONS = """
@@ -94,6 +113,10 @@ def _has_schema_migrations(conn):
 
 def _applied_versions(conn):
     return {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
+
+
+def _has_column(conn, table, column):
+    return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
 
 
 def backup_db(path, backup_dir=None, label="manual"):
@@ -160,6 +183,8 @@ def init_db(path, migrations=MIGRATIONS):
         for migration in ordered:
             if _apply(conn, migration):
                 applied_now.append(migration[0])
+        if _has_column(conn, "offers", "size_key"):
+            backfill_offer_keys(conn)
         return applied_now
     finally:
         conn.close()

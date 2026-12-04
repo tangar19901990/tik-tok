@@ -9,6 +9,7 @@
 | F003 | `get_setting` / `set_setting` | `app/settings.py`, миграция 1 в `app/db.py` | `sqlite3` (F001) | implemented | `tests/test_settings.py` — 8 тестов OK |
 | F004 | i18n RU/UA: `get_text`, `get_ui_text`, проверки ключей | `app/i18n.py`, `app/locales/{uk,ru}.json` | F003 (`get_setting`) | implemented | `tests/test_i18n.py` — 15 тестов OK |
 | F005 | Импорт товаров: CSV, ручной ввод, парсер размера, валидатор, дубликаты, превью | `app/tire_size.py`, `app/offer_validation.py`, `app/offers.py`, `app/imports.py`, миграция 2 в `app/db.py` | `sqlite3` (F001), `csv` (стандартная библиотека), F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 6; `tests/test_offer_validation.py` — 16; `tests/test_offers.py` — 10; `tests/test_imports.py` — 23 (всего 55) |
+| F006 | Нормалізація розміру, бренду і моделі: `size_key`, `brand_key`, `model_key`, міграція 3, бекфіл, ключі для можливих дублів | `app/tire_size.py`, `app/normalization.py`, `app/offer_keys.py`, `app/offer_validation.py`, `app/offers.py`, міграція 3 в `app/db.py` | F005, F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 11; `tests/test_normalization.py` — 10; `tests/test_offer_keys.py` — 7; `tests/test_offers.py` — 24 (нових 14); всього 130 тестів |
 
 ## F001 — `init_db` + `schema_migrations`
 
@@ -69,3 +70,14 @@
   - Точный (то же `source_name` и `listing_id`, либо `source_url`): не вставляется, статус `duplicate`, флаг `price_changed`.
   - Возможный (другое `source_name`, тот же размер, стан, цена, валюта, количество и бренд+модель): вставляется, `duplicate_status='possible'`, ссылка `duplicate_of_id`.
 - Не входит в F005: XLSX/JSON/XML, таблица `sources`, полная нормализация брендов и вариантов (это F006), экспорт CSV.
+
+## F006 — нормализация розмірів, брендів і моделей
+
+- Миграция 3 `add_offer_keys` (`app/db.py`): колонки `width_mm`, `aspect`, `rim`, `size_suffix`, `size_key`, `load_index`, `speed_index`, `brand_raw`, `brand_key`, `model_raw`, `model_key`; индексы `(size_key, brand_key, model_key)` и `(width_mm, aspect, rim)`. Существующая БД получает резервную копию `pre-migration` до изменений.
+- Бекфіл (`app/offer_keys.py`, `backfill_offer_keys`): после `init_db` заполняет ключи для строк с `size_key IS NULL`, разбирая `size_raw`. Оригиналы (`brand`, `model`, `size_raw`, `size_normalized`, `raw_json`) не меняются. Нераспознанные строки остаются с `NULL` и не вызывают ошибок. Повторный `init_db` не меняет данные.
+- `parse_tire_size_parts(raw)` (`app/tire_size.py`): канонический вид `385/65 R22.5`; принимаются запятая в посадке (`R22,5`), дефисы (`385-65-R22.5`), `R22.50`, префикс `VF`. Суффиксы `LT`/`TL` входят в ключ (`385/65 R22.5 LT` — отдельный товар). Индексы нагрузки и скорости (`158L`) разбираются, но не входят в ключ. Неизвестный суффикс и дробная посадка, кроме `.5`, отклоняются.
+- `normalize_brand(raw)` и `normalize_model_key(raw)` (`app/normalization.py`): ключ = casefold с удалением пробелов, дефисов, подчёркиваний и точек. `+` и цифры сохраняются. Синонимы бренда — Python-словарь (`Bridgestone Corp` → `bridgestone`, `Мішлен` → `michelin`). Неизвестный бренд не заменяется. Таблицы брендов нет.
+- `validate_offer` возвращает `size_key`, `brand`/`brand_raw`/`brand_key`, `model`/`model_raw`/`model_key`, размерные поля. Интерфейс не изменился, CSV и ручной ввод используют один валидатор.
+- Можливі дублікати (`app/offers.py`): сравнение по `size_key`, `brand_key`, `model_key`, `condition`, цене, валюте, количеству, разным `source_name`. Если нет `brand_key` или `model_key`, проверка не выполняется (это строже, чем в F005, где достаточно было одного поля). Точные дубликаты не менялись.
+- `find_offers(…, width=, aspect=, rim=)` и `size=` по `size_key`. Фильтр `size` не сливает разные суффиксы.
+- Не входит в F006: полный словарь брендов, нечёткое сопоставление, таблица брендов, XLSX.

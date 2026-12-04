@@ -58,7 +58,7 @@ class MigrationTwoTests(unittest.TestCase):
             conn.close()
 
     def test_fresh_database_gets_imports_and_offers_tables(self):
-        self.assertEqual(init_db(self.path), [1, 2])
+        self.assertEqual(init_db(self.path), [1, 2, 3])
         self.assertTrue({"imports", "offers"} <= self._tables())
 
     def test_existing_database_is_backed_up_before_migration_two(self):
@@ -69,7 +69,7 @@ class MigrationTwoTests(unittest.TestCase):
         )
         conn.close()
 
-        self.assertEqual(init_db(self.path), [2])
+        self.assertEqual(init_db(self.path), [2, 3])
 
         backups = list((self.dir / "backups").glob("app.pre-migration-*.db"))
         self.assertEqual(len(backups), 1)
@@ -170,6 +170,117 @@ class SearchTests(OffersTestCase):
     def test_unknown_search_condition_is_rejected(self):
         with self.assertRaises(ValueError):
             find_offers(self.conn, condition="sort-of-new")
+
+
+class NormalizedDuplicateTests(OffersTestCase):
+    def _add(self, source, **overrides):
+        data = _manual(source_name=source, listing_id=f"{source}-{len(overrides)}-{self._count('offers')}", url=None)
+        data.update(overrides)
+        return add_manual_offer(self.conn, {k: v for k, v in data.items() if v is not None})
+
+    def test_x_multi_and_x_dash_multi_are_possible_duplicates(self):
+        first = self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="MICHELIN", model="X-Multi", size="385 65 22.5")
+
+        self.assertEqual(second["status"], "possible_duplicate")
+        self.assertEqual(second["duplicate_of_id"], first["offer_id"])
+
+    def test_synonym_brand_is_possible_duplicate(self):
+        first = self._add("A", brand="Bridgestone", model="R-Drive", size="315/80 R22.5")
+        second = self._add("B", brand="Bridgestone Corp", model="R Drive", size="315/80R22,5")
+
+        self.assertEqual(second["status"], "possible_duplicate")
+        self.assertEqual(second["duplicate_of_id"], first["offer_id"])
+
+    def test_load_and_speed_index_do_not_block_match(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model="X Multi", size="385/65 R22.5 158L")
+
+        self.assertEqual(second["status"], "possible_duplicate")
+
+    def test_different_size_is_never_merged(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model="X Multi", size="385/60 R22.5")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_different_rim_is_never_merged(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model="X Multi", size="385/65 R22")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_lt_suffix_is_never_merged_with_plain_size(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model="X Multi", size="385/65 R22.5 LT")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_different_brand_is_never_merged(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Bridgestone", model="X Multi", size="385/65 R22.5")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_plus_model_is_never_merged(self):
+        self._add("A", brand="Michelin", model="Pro", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model="Pro+", size="385/65 R22.5")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_missing_model_disables_possible_duplicate_check(self):
+        self._add("A", brand="Michelin", model="X Multi", size="385/65 R22.5")
+        second = self._add("B", brand="Michelin", model=None, title="Michelin 385/65 R22.5", size="385/65 R22.5")
+
+        self.assertEqual(second["status"], "imported")
+
+    def test_exact_duplicate_rule_is_unchanged(self):
+        data = _manual(source_name="A", listing_id="SAME-1", url=None, size="385/65 R22.5")
+        first = add_manual_offer(self.conn, data)
+        again = add_manual_offer(self.conn, data)
+
+        self.assertEqual(first["status"], "imported")
+        self.assertEqual(again["status"], "duplicate")
+        self.assertEqual(self._count("offers"), 1)
+
+    def test_stored_keys_and_raw_values(self):
+        result = self._add("A", brand="Bridgestone Corp", model="R-Drive", size="315/80R22,5 158L")
+
+        row = self.conn.execute(
+            "SELECT size_key, width_mm, aspect, rim, brand_raw, brand, brand_key, model_raw, model_key, "
+            "load_index, speed_index FROM offers WHERE id = ?",
+            (result["offer_id"],),
+        ).fetchone()
+        self.assertEqual(row, ("315/80 R22.5", 315, 80, 22.5, "Bridgestone Corp", "Bridgestone",
+                               "bridgestone", "R-Drive", "rdrive", "158", "L"))
+
+
+class KeySearchTests(OffersTestCase):
+    def test_search_by_width_returns_all_profiles(self):
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="W-1", url=None, size="385/65 R22.5"))
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="W-2", url=None, size="385/60 R22.5"))
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="W-3", url=None, size="315/80 R22.5"))
+
+        found = find_offers(self.conn, width=385)
+
+        self.assertEqual(len(found), 2)
+        self.assertEqual({offer["width_mm"] for offer in found}, {385})
+
+    def test_search_by_rim_does_not_return_integer_rim(self):
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="R-1", url=None, size="385/65 R22.5"))
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="R-2", url=None, size="315/80 R22"))
+
+        found = find_offers(self.conn, rim=22.5)
+
+        self.assertEqual([offer["size_normalized"] for offer in found], ["385/65 R22.5"])
+
+    def test_search_by_size_does_not_merge_lt_variant(self):
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="L-1", url=None, size="385/65 R22.5"))
+        add_manual_offer(self.conn, _manual(source_name="A", listing_id="L-2", url=None, size="385/65 R22.5 LT"))
+
+        found = find_offers(self.conn, size="385/65 R22.5")
+
+        self.assertEqual([offer["size_normalized"] for offer in found], ["385/65 R22.5"])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@ import re
 from decimal import Decimal
 from urllib.parse import urlsplit
 
-from app.tire_size import parse_tire_size
+from app.normalization import normalize_brand, normalize_model_key
+from app.tire_size import parse_tire_size_parts
 
 CONDITIONS = ("new", "used_inspected", "used_uninspected", "retreaded", "carcass_only", "unknown")
 CURRENCIES = ("UAH", "USD", "EUR")
@@ -146,9 +147,17 @@ def validate_offer(data):
 
     clean["source_name"] = required("source_name", lambda text: _limited("source_name", text))
 
-    size = required("size", lambda text: (text, parse_tire_size(text)))
+    size = required("size", lambda text: {**parse_tire_size_parts(text), "size_raw": text})
     if size is not None:
-        clean["size_raw"], clean["size_normalized"] = size
+        clean["size_raw"] = size["size_raw"]
+        clean["size_normalized"] = size["canonical"]
+        clean["size_key"] = size["canonical"]
+        clean["width_mm"] = size["width_mm"]
+        clean["aspect"] = size["aspect"]
+        clean["rim"] = size["rim"]
+        clean["size_suffix"] = size["suffix"]
+        clean["load_index"] = size["load_index"]
+        clean["speed_index"] = size["speed_index"]
 
     clean["price_minor"] = required("price", parse_price)
     clean["currency"] = required("currency", parse_currency)
@@ -161,8 +170,18 @@ def validate_offer(data):
             warnings.append(warning)
 
     clean["title_raw"] = optional("title")
-    clean["brand"] = optional("brand")
-    clean["model"] = optional("model")
+
+    brand_text = optional("brand")
+    brand = normalize_brand(brand_text) if brand_text else None
+    clean["brand_raw"] = brand["brand_raw"] if brand else None
+    clean["brand"] = brand["brand"] if brand else None
+    clean["brand_key"] = brand["brand_key"] if brand else None
+
+    model_text = optional("model")
+    clean["model"] = model_text
+    clean["model_raw"] = model_text
+    clean["model_key"] = normalize_model_key(model_text) if model_text else None
+
     if clean["title_raw"] is None and not (clean["brand"] and clean["model"]):
         fail("title", "вкажіть назву або бренд і модель")
 
