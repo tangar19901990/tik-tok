@@ -15,3 +15,8 @@
 - Резервирование в `init_db` переведено на `backup_db(label="pre-migration")`; поведение и имена файлов сохранены.
 - Добавлены `tests/test_backup.py` (6 тестов).
 - Полный набор: 16 тестов, OK.
+
+### F003 — `get_setting` / `set_setting` (implemented)
+- Добавлена миграция 1 `create_settings` (таблица `settings`) в `app/db.py`.
+- Добавлены `app/settings.py` (`get_setting`, `set_setting`, значения по умолчанию и проверка ключей и значений) и `tests/test_settings.py` (8 тестов).
+- Полный набор: 24 теста, OK.

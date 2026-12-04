@@ -4,7 +4,11 @@ from pathlib import Path
 
 Migration = tuple[int, str, tuple[str, ...]]
 
-MIGRATIONS: tuple[Migration, ...] = ()
+_CREATE_SETTINGS = (
+    "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
+)
+
+MIGRATIONS: tuple[Migration, ...] = ((1, "create_settings", _CREATE_SETTINGS),)
 
 _CREATE_SCHEMA_MIGRATIONS = """
 CREATE TABLE IF NOT EXISTS schema_migrations (

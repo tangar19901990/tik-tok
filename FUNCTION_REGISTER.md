@@ -6,6 +6,7 @@
 |----|---------|--------|-------------|--------|-------|
 | F001 | `init_db` + `schema_migrations` | `app/db.py` | стандартная библиотека `sqlite3` | implemented | `tests/test_db.py` — 10 тестов OK |
 | F002 | `backup_db` | `app/db.py` | стандартная библиотека `sqlite3` (F001) | implemented | `tests/test_backup.py` — 6 тестов OK |
+| F003 | `get_setting` / `set_setting` | `app/settings.py`, миграция 1 в `app/db.py` | `sqlite3` (F001) | implemented | `tests/test_settings.py` — 8 тестов OK |
 
 ## F001 — `init_db` + `schema_migrations`
 
@@ -15,7 +16,7 @@
   - Таблица `schema_migrations(version, name, applied_at)` создаётся при первом запуске.
   - Каждая миграция выполняется в собственной транзакции `BEGIN IMMEDIATE`: проверка версии, SQL-операторы и запись версии — в одной транзакции; при ошибке — `ROLLBACK`.
   - `executescript` не используется.
-- `MIGRATIONS` — пустой кортеж. Фиктивных миграций нет.
+- `MIGRATIONS` — содержит миграцию 1 `create_settings` (таблица `settings`, нужна F003). Фиктивных миграций нет.
 
 ## F002 — `backup_db`
 
@@ -25,3 +26,14 @@
   - Возвращает `Path` созданной копии.
 - `init_db` использует эту функцию для резервирования перед миграциями.
 - Экспорт и восстановление из копии не входят в F002.
+
+## F003 — `get_setting` / `set_setting`
+
+- Таблица `settings(key, value, updated_at)` создаётся миграцией 1 `create_settings` в `app/db.py`.
+- `get_setting(conn, key)` — возвращает сохранённое значение или значение по умолчанию.
+- `set_setting(conn, key, value)` — создаёт или обновляет запись (`INSERT ... ON CONFLICT DO UPDATE`), возвращает значение.
+- Ключи и значения (`app/settings.py`):
+  - `ui_language`: по умолчанию `ru`; допустимо `ru`, `uk`.
+  - `default_currency`: по умолчанию `UAH`; допустимо `UAH`, `USD`, `EUR`.
+- Неизвестный ключ и недопустимое или нестроковое значение дают `ValueError`; запись при этом не происходит.
+- Соединение передаётся вызывающим кодом; функции не открывают его сами.
