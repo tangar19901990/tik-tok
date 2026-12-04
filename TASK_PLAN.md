@@ -31,7 +31,7 @@
 | Потреба | Джерело | Стан |
 |---|---|---|
 | Собівартість за одиницю і статус повноти | F009 `per_unit_minor`, `is_complete`, `unknown_costs` | ✅ є |
-| Економія відносно ринку | F009 `saving_percent`, `status` | ✅ є (оцінка, медіана пропозицій) |
+| Економія відносно ринку | F009 `calculate_savings`: `saving_percent`, `status`, `reason`, `confidence` | ✅ є (оцінка, медіана пропозицій) |
 | Прибуток, ROI, маржа | F010 `profit_minor`, `roi_percent`, `margin_percent`, `sale_price_source` | ✅ є, але ціна за замовчуванням — медіана F008 (ризик циклічності, Q2) |
 | Ринкова медіана, статус, довіра, розмір вибірки | F008 `median`, `status`, `confidence`, `sample_size` | ✅ є |
 | Стан шини | `offers.condition` (`new`, `used_inspected`, `used_uninspected`, `retreaded`, `carcass_only`, `unknown`) | ✅ є |
@@ -53,14 +53,34 @@
 
 **ПРОПОЗИЦІЯ — сигнатура:**
 
-`compute_deal_score(*, landed, profit, market, offer, as_of, config=DEFAULT_CONFIG)`
+`compute_deal_score(*, landed, savings, profit=None, market, offer, as_of, config=DEFAULT_CONFIG)`
 
-- `landed` — словник результату `calculate_landed_cost` (F009);
-- `profit` — словник результату `calculate_profit` (F010), може бути `None`, якщо розрахунку немає;
+- `landed` — словник результату `calculate_landed_cost` (F009). Використовуються ключі `per_unit_minor`, `is_complete`, `unknown_costs`, `currency` (розділ 3.1);
+- `savings` — словник результату `calculate_savings` (F009) або `None`. Джерело компонента «вигода» (розділ 3.2);
+- `profit` — словник результату `calculate_profit` (F010) або `None`. За замовчуванням не впливає на оцінку; використовується лише, якщо Q2 вибрано варіант Б;
 - `market` — словник результату `compute_market_stats` (F008);
 - `offer` — словник полів пропозиції: `condition`, `size_key`, `source_name`, `created_at`, `duplicate_status`, `quantity`, `price_is_per`, `target_size_key` (необов'язково, Q3);
 - `as_of` — дата-час розрахунку (для свіжості; передається явно, без `now()`);
 - `config` — ваги, пороги і `formula_version` (словник, за замовчуванням — константи модуля).
+
+### 3.1 Контракти входів (перевірено за кодом)
+
+- `calculate_landed_cost` (F009) повертає: `total_landed_minor`, `per_unit_minor`, `is_complete`, `unknown_costs` (список полів, або `[]`), `currency`, `formula_version`. Якщо `is_complete` = `False`, то `total_landed_minor` і `per_unit_minor` = `None`.
+- `compute_market_stats` (F008) повертає: `status` (`insufficient_data` / `low_confidence` / `normal`), `confidence`, `sample_size`, `source_count`, `min`, `p25`, `median`, `p75`, `max`, `excluded`, `comparability`, `formula_version`. Поля діапазону (`min`, `p25`, `median`, `p75`, `max`) мають `None` за замовчуванням у `market_stats.py`.
+- `calculate_profit` (F010) повертає: `status`, `profit_minor`, `roi_percent`, `margin_percent`, `sale_price_source`, `reason`, `formula_version`.
+
+### 3.2 Контракт `savings` і його поведінка
+
+`calculate_savings` (F009) повертає: `status` (`calculated` / `not_enough_data`), `saving_per_unit_minor`, `saving_percent` (число або `None`), `basis`, `market_status`, `confidence` (`low` / `normal` / `None`), `reason` (`None` / `incomplete_landed_cost` / `no_market_median` / `insufficient_market_data`).
+
+Поведінка `compute_deal_score` (ПРОПОЗИЦІЯ):
+
+- **`savings=None`** (не передано): компонент «вигода» має статус `missing` з причиною `savings_not_provided`, 0 балів у сумі. Це не помилка і не hard-stop сам по собі.
+- **`savings["status"] == "not_enough_data"`**: компонент «вигода» має статус `missing`, причина = `savings["reason"]`. Якщо причина є `incomplete_landed_cost`, `no_market_median` або `insufficient_market_data`, спрацьовує hard-stop `INSUFFICIENT_DATA` (розділ 5). Це не `ValueError`.
+- **`savings["status"] == "calculated"`**: компонент статус `available`, бал рахується з `saving_percent` (розділ 4). Якщо `savings["confidence"] == "low"`, діє обмеження довіри (Q7).
+- **Узгодженість входів:** якщо `savings` задано, а `savings["market_status"] != market["status"]`, це `ValueError` (некоректна комбінація входів).
+- **Некоректні значення:** `savings` не `dict` або `None` → `ValueError`; `status="calculated"` з `saving_percent` не числом → `ValueError`.
+- `landed["is_complete"] == False` → hard-stop `INSUFFICIENT_DATA` незалежно від `savings`.
 
 **Вихід** (однакові ключі в усіх випадках):
 
@@ -82,7 +102,7 @@
 
 | Компонент | Макс. балів | Дані V1 | Статус V1 | Пропозиція |
 |---|---|---|---|---|
-| Вигода за ціною | 30 | F009 `saving_percent` | доступний | лінійно: 0 балів при ≤ 0 %, 30 балів при ≥ 15 %, між ними пропорційно; округлення HALF_UP до цілого |
+| Вигода за ціною | 30 | `savings["saving_percent"]` (F009) | доступний, якщо `savings` має `status="calculated"` | лінійно: 0 балів при ≤ 0 %, 30 балів при ≥ 15 %, між ними пропорційно; округлення HALF_UP до цілого |
 | Стан і відповідність | 25 | `condition`, `size_key` = цільовий | частково | `new` 25; `used_inspected` 15; `used_uninspected` 5; `retreaded`, `carcass_only`, `unknown` 0; якщо задано `target_size_key` і не збігається — hard-stop (розділ 5) |
 | Надійність продавця | 15 | тільки назва | відсутній | Q6 |
 | Доставка і наявність | 10 | немає | відсутній | Q6 |
@@ -103,7 +123,8 @@
 | `retreaded` або `carcass_only` | `AVOID` або `WEAK` | `condition` | потребує Q5 |
 | Відсутня ідентичність: `size_key` є `NULL` | `INSUFFICIENT_DATA` | `offers.size_key` | пропозиція |
 | `price_is_per != "unit"` | `INSUFFICIENT_DATA` | `offers.price_is_per` | пропозиція (узгоджено з F009) |
-| F009 `status="not_enough_data"` або `is_complete=False` | `INSUFFICIENT_DATA` | `landed` | пропозиція |
+| `landed["is_complete"]` = `False` | `INSUFFICIENT_DATA` | `landed` | пропозиція |
+| `savings["reason"]` ∈ {`incomplete_landed_cost`, `no_market_median`, `insufficient_market_data`} | `INSUFFICIENT_DATA` | `savings` | пропозиція (розділ 3.2) |
 | F008 `status="insufficient_data"` або немає медіани | `INSUFFICIENT_DATA` | `market` | пропозиція (специфікація §10.2) |
 | `duplicate_status="possible"` | без hard-stop; лише попередження в `reasons` | `offers.duplicate_status` | пропозиція |
 | `SUSPICIOUS` (підозра на шахрайство) | не реалізується в V1 | — | немає даних |
@@ -124,7 +145,7 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 
 Приклад (продовження F009/F010): собівартість за одиницю `142500`, медіана F008 `150000`, статус `normal`, `condition="used_inspected"`, `created_at` 5 днів тому, `target_size_key` не задано (Q3 — варіант «без вимог»), немає даних про продавця, доставку, ліквідність.
 
-- Вигода: `saving_percent` = 5.00 (F009). Бал: 30 × 5 / 15 = 10.
+- Вигода: `savings = calculate_savings(per_unit_minor=142500, market_median_minor=150000, market_status="normal", offer_currency="UAH", market_currency="UAH")` дає `saving_percent` = 5.0 (F009: 7500 / 150000 × 100). Бал: 30 × 5 / 15 = 10.
 - Стан: `used_inspected` → 15 з 25.
 - Повнота і свіжість: повні дані, свіжість у межах 30 днів → 10 з 10.
 - Доступні максимуми: 30 + 25 + 10 = 65. Відсутні: 15 + 10 + 10 = 35.
@@ -143,7 +164,9 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 - `as_of` — `datetime`; `created_at` — ISO-рядок або `datetime`; некоректний формат → `ValueError`.
 - `condition` поза допустимим переліком → `ValueError`.
 - `size_key`, `target_size_key` — рядок або `None`; інші типи → `ValueError`.
-- `profit=None` — компонент «вигода» береться лише з F009; розрахунок не падає.
+- `savings=None` — компонент «вигода» має статус `missing` (розділ 3.2); розрахунок не падає.
+- `savings` — `dict` з ключами розділу 3.2 або `None`; інший тип → `ValueError`.
+- `profit=None` — не впливає на оцінку за замовчуванням.
 - `market_status` / `status` поза відомими значеннями → `ValueError`.
 - Відсутність даних (`None`, `not_enough_data`) **не є** `ValueError`; вона дає відповідний статус компонента або hard-stop (узгоджено з F010, рішення від 2026-12-04).
 - `created_at` у майбутньому відносно `as_of` → `ValueError`.
@@ -157,7 +180,7 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 5. Відсутні дані не дають високих балів: компонент зі статусом `missing` має 0 балів у сумі та не має бути показаний як «добре».
 6. Пороги: 84/85, 69/70, 49/50 дають правильні мітки.
 7. Обмеження довіри: `low` при F008 `low_confidence`; мітка не вище `FAIR`.
-8. F009 `saving_percent` береться як є; F011 його не перераховує.
+8. `savings["saving_percent"]` береться як є з `calculate_savings`; F011 його не перераховує.
 9. Функція не відкриває БД і не змінює `landed`, `profit`, `market`, `offer`.
 10. `formula_version = "deal-score-v1"` у кожному результаті.
 11. Усі існуючі тести F001–F010 проходять без змін.
@@ -167,7 +190,7 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 Формули і компоненти:
 1. Приклад із розділу 7, варіант А: `score=54`, `coverage_percent=65.00`, `FAIR`, `confidence="low"`.
 2. Варіант Б (відсутні = 0), якщо Q1 вибрано Б: `score=35`, `WEAK`.
-3. Вигода: `saving_percent` 0, 15, 20, −5 → бали 0, 30, 30, 0 (лінійна межа).
+3. Вигода через `savings["saving_percent"]`: 0, 15, 20, −5 → бали 0, 30, 30, 0 (лінійна межа).
 4. Стан: кожне значення `condition` → очікувані бали; `retreaded` → 0.
 5. Округлення компонента вигоди: `saving_percent` 7.5 → 15 балів (HALF_UP).
 6. Повнота і свіжість: 10, 5 (старше 30 днів), 0 (відсутній ключ).
@@ -193,14 +216,21 @@ Hard-stop:
 Валідація і контракт:
 19. Неправильний тип `condition`, `size_key`, `as_of`, `created_at` → `ValueError`.
 20. `created_at` у майбутньому → `ValueError`.
-21. `profit=None` → розрахунок не падає, компонент вигоди береться з F009.
+21. `savings=None` → компонент «вигода» `missing` з причиною `savings_not_provided`; розрахунок не падає.
 22. Однакові входи → однаковий результат.
 23. Однаковий набір ключів у `scored` і `not_scored`.
 24. Функція не змінює вхідні словники (перевірка через копії).
 25. Модуль не імпортує `sqlite3` і не відкриває БД.
 
 Інтеграція:
-26. Ланцюжок F009 → F010 → F008 → F011 на прикладі з `calculate_landed_cost` (570000, 4, 142500) і `compute_market_stats` з тестових даних; мітка відповідає очікуваній.
+26. Інтеграція: `calculate_landed_cost` (570000 total, 4 шт, `per_unit_minor` 142500) → `calculate_savings(per_unit_minor=142500, market_median_minor=150000, market_status="normal", offer_currency="UAH", market_currency="UAH")` → `compute_deal_score(landed=..., savings=..., market=..., ...)`; `saving_percent` = 5.0 береться з `savings`; мітка відповідає очікуваній. `market` — словник з `status="normal"` і `confidence`, що узгоджується з `savings["market_status"]`.
+27. `savings` = `not_enough_data` з `reason="insufficient_market_data"` → компонент `missing`, мітка `INSUFFICIENT_DATA`.
+28. `savings` = `not_enough_data` з `reason="no_market_median"` → мітка `INSUFFICIENT_DATA`.
+29. `savings` = `not_enough_data` з `reason="incomplete_landed_cost"` → мітка `INSUFFICIENT_DATA`.
+30. `savings` = `calculated` з `confidence="low"` → мітка не вище `FAIR`, `confidence="low"`.
+31. `savings["market_status"]` ≠ `market["status"]` → `ValueError`.
+32. `savings` = `calculated` з `saving_percent=None` → `ValueError`.
+33. `landed["is_complete"]` = `False` при `savings` = `calculated` → мітка `INSUFFICIENT_DATA` (hard-stop з `landed`).
 
 ## 11. Ризики
 
