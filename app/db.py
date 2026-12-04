@@ -8,7 +8,63 @@ _CREATE_SETTINGS = (
     "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
 )
 
-MIGRATIONS: tuple[Migration, ...] = ((1, "create_settings", _CREATE_SETTINGS),)
+_CREATE_IMPORTS_AND_OFFERS = (
+    """
+    CREATE TABLE imports (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('csv', 'manual')),
+        filename TEXT,
+        checksum TEXT,
+        source_name TEXT NOT NULL,
+        encoding TEXT,
+        delimiter TEXT,
+        mapping_json TEXT,
+        rows_total INTEGER NOT NULL DEFAULT 0,
+        rows_imported INTEGER NOT NULL DEFAULT 0,
+        rows_possible_duplicate INTEGER NOT NULL DEFAULT 0,
+        rows_duplicate INTEGER NOT NULL DEFAULT 0,
+        rows_error INTEGER NOT NULL DEFAULT 0,
+        report_json TEXT,
+        created_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE offers (
+        id INTEGER PRIMARY KEY,
+        import_id INTEGER NOT NULL REFERENCES imports (id),
+        source_row_number INTEGER NOT NULL,
+        source_name TEXT NOT NULL,
+        source_listing_id TEXT,
+        source_url TEXT,
+        title_raw TEXT,
+        brand TEXT,
+        model TEXT,
+        size_raw TEXT NOT NULL,
+        size_normalized TEXT NOT NULL,
+        condition TEXT NOT NULL CHECK (condition IN (
+            'new', 'used_inspected', 'used_uninspected', 'retreaded', 'carcass_only', 'unknown'
+        )),
+        price_minor INTEGER NOT NULL CHECK (price_minor > 0),
+        currency TEXT NOT NULL CHECK (currency IN ('UAH', 'USD', 'EUR')),
+        quantity INTEGER NOT NULL CHECK (quantity > 0),
+        price_is_per TEXT NOT NULL DEFAULT 'unit' CHECK (price_is_per IN ('unit', 'set')),
+        raw_json TEXT NOT NULL,
+        duplicate_status TEXT NOT NULL DEFAULT 'none' CHECK (duplicate_status IN ('none', 'possible')),
+        duplicate_of_id INTEGER REFERENCES offers (id),
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX idx_offers_size_condition ON offers (size_normalized, condition)",
+    "CREATE INDEX idx_offers_listing ON offers (source_name, source_listing_id)",
+    "CREATE INDEX idx_offers_url ON offers (source_name, source_url)",
+    "CREATE INDEX idx_offers_import ON offers (import_id)",
+    "CREATE INDEX idx_offers_possible ON offers (size_normalized, condition, price_minor, currency, quantity)",
+)
+
+MIGRATIONS: tuple[Migration, ...] = (
+    (1, "create_settings", _CREATE_SETTINGS),
+    (2, "create_imports_and_offers", _CREATE_IMPORTS_AND_OFFERS),
+)
 
 _CREATE_SCHEMA_MIGRATIONS = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
