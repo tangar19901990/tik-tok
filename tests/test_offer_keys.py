@@ -62,7 +62,7 @@ class OfferKeysMigrationTests(unittest.TestCase):
         self._legacy_database()
         self._insert_legacy("385/65 R22.5", "Michelin", "X Multi")
 
-        self.assertEqual(init_db(self.path), [3])
+        self.assertEqual(init_db(self.path), [3, 4])
 
         backups = list((self.dir / "backups").glob("app.pre-migration-*.db"))
         self.assertEqual(len(backups), 1)

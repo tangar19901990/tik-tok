@@ -1,4 +1,4 @@
-from app.normalization import normalize_brand, normalize_model_key
+from app.normalization import normalize_brand, normalize_model_key, normalize_source_key
 from app.tire_size import parse_tire_size_parts
 
 
@@ -44,3 +44,25 @@ def backfill_offer_keys(conn):
             conn.execute("ROLLBACK")
         raise
     return updated
+
+
+def backfill_source_keys(conn):
+    rows = conn.execute(
+        "SELECT id, source_name FROM offers WHERE source_key IS NULL ORDER BY id"
+    ).fetchall()
+    if not rows:
+        return 0
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        for offer_id, source_name in rows:
+            conn.execute(
+                "UPDATE offers SET source_key = ? WHERE id = ?",
+                (normalize_source_key(source_name), offer_id),
+            )
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    return len(rows)

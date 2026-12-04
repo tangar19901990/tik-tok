@@ -2,7 +2,7 @@ import re
 from decimal import Decimal
 from urllib.parse import urlsplit
 
-from app.normalization import normalize_brand, normalize_model_key
+from app.normalization import normalize_brand, normalize_model_key, normalize_source_key
 from app.tire_size import parse_tire_size_parts
 
 CONDITIONS = ("new", "used_inspected", "used_uninspected", "retreaded", "carcass_only", "unknown")
@@ -146,6 +146,7 @@ def validate_offer(data):
             return None
 
     clean["source_name"] = required("source_name", lambda text: _limited("source_name", text))
+    clean["source_key"] = normalize_source_key(clean["source_name"]) if clean["source_name"] else None
 
     size = required("size", lambda text: {**parse_tire_size_parts(text), "size_raw": text})
     if size is not None:

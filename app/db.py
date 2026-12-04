@@ -2,7 +2,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.offer_keys import backfill_offer_keys
+from app.offer_keys import backfill_offer_keys, backfill_source_keys
 
 Migration = tuple[int, str, tuple[str, ...]]
 
@@ -79,10 +79,18 @@ _ADD_OFFER_KEYS = (
     "CREATE INDEX idx_offers_width_aspect_rim ON offers (width_mm, aspect, rim)",
 )
 
+_ADD_SEARCH_INDEXES = (
+    "ALTER TABLE offers ADD COLUMN source_key TEXT",
+    "CREATE INDEX idx_offers_size_condition_price ON offers (size_key, condition, price_minor)",
+    "CREATE INDEX idx_offers_brand_model_price ON offers (brand_key, model_key, price_minor)",
+    "CREATE INDEX idx_offers_source_key_price ON offers (source_key, price_minor)",
+)
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_settings", _CREATE_SETTINGS),
     (2, "create_imports_and_offers", _CREATE_IMPORTS_AND_OFFERS),
     (3, "add_offer_keys", _ADD_OFFER_KEYS),
+    (4, "add_search_indexes", _ADD_SEARCH_INDEXES),
 )
 
 _CREATE_SCHEMA_MIGRATIONS = """
@@ -185,6 +193,8 @@ def init_db(path, migrations=MIGRATIONS):
                 applied_now.append(migration[0])
         if _has_column(conn, "offers", "size_key"):
             backfill_offer_keys(conn)
+        if _has_column(conn, "offers", "source_key"):
+            backfill_source_keys(conn)
         return applied_now
     finally:
         conn.close()

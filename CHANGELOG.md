@@ -45,3 +45,14 @@
 - Точные дубликаты и поведение CSV/ручного ввода не изменены.
 - Тесты: `tests/test_tire_size.py` (11), `tests/test_normalization.py` (10), `tests/test_offer_keys.py` (7), `tests/test_offers.py` (+14 новых; ожидаемые списки миграций обновлены до `[1, 2, 3]` и `[2, 3]`).
 - Полный набор: 130 тестов, OK.
+
+### F007 — пошук і фільтрація пропозицій (implemented)
+- Миграция 4 `add_search_indexes` в `app/db.py`: колонка `offers.source_key`, индексы `(size_key, condition, price_minor)`, `(brand_key, model_key, price_minor)`, `(source_key, price_minor)`. Перед миграцией резервная копия `pre-migration`.
+- Бекфіл `backfill_source_keys` (`app/offer_keys.py`): заполняет `source_key` для существующих строк; `source_name` не меняется. Повторный `init_db` данные не меняет.
+- `normalize_source_key` (`app/normalization.py`): пробелы схлопываются, `casefold()`; работает для кириллицы и латиницы. `source_key` заполняется при записи (CSV и ручной ввод).
+- Добавлен `app/search.py`: `parse_search_params`, `build_where`, `search_offers`, `format_price`. Возвращает `total`, `page`, `page_size`, `items` с оригинальными `source_name`, `brand_raw`, `model_raw`, `title_raw`.
+- Правила: валюта при фильтре цены — `default_currency` из F003, если `currency` не задана (без конвертации); `hide_possible=true` скрывает `duplicate_status='possible'`; рядки без `size_key` исключаются только из поиска по размеру; пагинация 50 по умолчанию, максимум 200; сортировка `price_asc` / `price_desc`; поставщик — точное совпадение без учёта регистра и лишних пробелов.
+- `find_offers` не изменён.
+- Тесты: `tests/test_search.py` (44 новых); в `tests/test_offers.py` и `tests/test_offer_keys.py` обновлены ожидаемые списки миграций (`[1, 2, 3, 4]`, `[2, 3, 4]`, `[3, 4]`).
+- Полный набор: 174 теста, OK.
+- `EXPLAIN QUERY PLAN` подтверждает использование индексов для поиска по размеру, бренду и поставщику.

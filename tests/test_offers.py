@@ -58,7 +58,7 @@ class MigrationTwoTests(unittest.TestCase):
             conn.close()
 
     def test_fresh_database_gets_imports_and_offers_tables(self):
-        self.assertEqual(init_db(self.path), [1, 2, 3])
+        self.assertEqual(init_db(self.path), [1, 2, 3, 4])
         self.assertTrue({"imports", "offers"} <= self._tables())
 
     def test_existing_database_is_backed_up_before_migration_two(self):
@@ -69,7 +69,7 @@ class MigrationTwoTests(unittest.TestCase):
         )
         conn.close()
 
-        self.assertEqual(init_db(self.path), [2, 3])
+        self.assertEqual(init_db(self.path), [2, 3, 4])
 
         backups = list((self.dir / "backups").glob("app.pre-migration-*.db"))
         self.assertEqual(len(backups), 1)

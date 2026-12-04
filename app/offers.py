@@ -107,6 +107,7 @@ def store_offer(conn, import_id, row_number, clean, raw, warnings):
         "import_id": import_id,
         "source_row_number": row_number,
         "source_name": clean["source_name"],
+        "source_key": clean["source_key"],
         "source_listing_id": clean["source_listing_id"],
         "source_url": clean["source_url"],
         "title_raw": clean["title_raw"],

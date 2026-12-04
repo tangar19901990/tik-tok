@@ -10,6 +10,7 @@
 | F004 | i18n RU/UA: `get_text`, `get_ui_text`, проверки ключей | `app/i18n.py`, `app/locales/{uk,ru}.json` | F003 (`get_setting`) | implemented | `tests/test_i18n.py` — 15 тестов OK |
 | F005 | Импорт товаров: CSV, ручной ввод, парсер размера, валидатор, дубликаты, превью | `app/tire_size.py`, `app/offer_validation.py`, `app/offers.py`, `app/imports.py`, миграция 2 в `app/db.py` | `sqlite3` (F001), `csv` (стандартная библиотека), F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 6; `tests/test_offer_validation.py` — 16; `tests/test_offers.py` — 10; `tests/test_imports.py` — 23 (всего 55) |
 | F006 | Нормалізація розміру, бренду і моделі: `size_key`, `brand_key`, `model_key`, міграція 3, бекфіл, ключі для можливих дублів | `app/tire_size.py`, `app/normalization.py`, `app/offer_keys.py`, `app/offer_validation.py`, `app/offers.py`, міграція 3 в `app/db.py` | F005, F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 11; `tests/test_normalization.py` — 10; `tests/test_offer_keys.py` — 7; `tests/test_offers.py` — 24 (нових 14); всього 130 тестів |
+| F007 | Пошук і фільтрація пропозицій: розмір, стан, бренд, модель, ціна (від/до), постачальник, сортування, пагінація, `hide_possible` | `app/search.py`, міграція 4 в `app/db.py`, `source_key` у `app/offers.py` / `app/offer_validation.py` / `app/offer_keys.py` / `app/normalization.py` | F006, F003 (`get_setting`, `default_currency`) | implemented | `tests/test_search.py` — 44 нових; всього 174 тести |
 
 ## F001 — `init_db` + `schema_migrations`
 

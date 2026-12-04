@@ -26,3 +26,7 @@ def normalize_brand(raw):
 
 def normalize_model_key(raw):
     return _key(raw.strip())
+
+
+def normalize_source_key(raw):
+    return " ".join(raw.split()).casefold()
