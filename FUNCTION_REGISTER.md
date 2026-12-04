@@ -13,6 +13,7 @@
 | F007 | Пошук і фільтрація пропозицій: розмір, стан, бренд, модель, ціна (від/до), постачальник, сортування, пагінація, `hide_possible` | `app/search.py`, міграція 4 в `app/db.py`, `source_key` у `app/offers.py` / `app/offer_validation.py` / `app/offer_keys.py` / `app/normalization.py` | F006, F003 (`get_setting`, `default_currency`) | implemented | `tests/test_search.py` — 44 нових; всього 174 тести |
 | F008 | Ринкова статистика: медіана, P25, P75, мін/макс, розмір вибірки, правила довіри, застарілість, виключення з причинами | `app/market_stats.py` (без міграції) | F006, F007 (індекс `idx_offers_size_condition_price`), `datetime` (стандартна бібліотека) | implemented | `tests/test_market_stats.py` — 23 нових; всього 197 тестів |
 | F009 | Собівартість (`landed_cost`) і економія відносно медіани F008: режим без ПДВ, невідомі витрати без підстановки нуля, валідація валют і статусів ринку | `app/landed_cost.py` (без міграції) | F008 (статус і медіана ринку як вхід), без БД | implemented | `tests/test_landed_cost.py` — 38 нових; всього 235 тестів |
+| F010 | Прибуток, ROI, маржа і ціна беззбитковості: `calculate_profit`; ціна за замовчуванням — медіана F008, ручна ціна без ринкових даних; фіксована комісія за одиницю; лише повна партія | `app/profit.py` (без міграції) | F009 (`total_landed_minor`), F008 (медіана як ціна за замовчуванням), без БД | implemented | `tests/test_profit.py` — 47 нових; всього 282 тести |
 
 ## F001 — `init_db` + `schema_migrations`
 
@@ -96,3 +97,16 @@
 - `load_market_rows(conn, criteria)`: лише читання; використовує індекс `idx_offers_size_condition_price`.
 - Не входить у F008: landed cost, економія, ROI, deal score, `last_seen_at` (міграція 5 не створювалась), UI.
 - Тести: `tests/test_market_stats.py` — 23 нових; повний набір 197 OK.
+
+## F010 — прибуток, ROI, маржа, ціна беззбитковості
+
+- `calculate_profit(*, total_landed_minor, quantity, landed_currency, sale_currency, sale_price_per_unit_minor=None, market_median_minor=None, market_status=None, market_currency=None, sale_fee_per_unit_minor, fixed_sale_costs_minor)` (`app/profit.py`): чиста функція, без БД.
+  - Ціна: ручна (`sale_price_per_unit_minor`) або медіана F008, якщо ціну не задано. Ручна ціна не потребує ринкових аргументів і не перевіряє їх.
+  - Немає медіани, статус `insufficient_data` або відсутні ринкові дані за ціни `None` — `not_enough_data`, `reason="no_sale_price"`. Некоректні значення — `ValueError`.
+  - Комісія — фіксована сума за одиницю; продається лише вся партія.
+  - Виручка = ціна × `quantity`; прибуток = виручка − комісії − витрати продажу − собівартість лота.
+  - Маржа = прибуток / повна виручка × 100 %; ROI = прибуток / `total_landed_minor` × 100 %. Обидва ROUND_HALF_UP до 2 знаків.
+  - Ціна беззбитковості за одиницю = ⌈(собівартість + витрати продажу) / кількість⌉ + комісія за одиницю (округлення вгору).
+- Валюти: продаж має збігатися з собівартістю; медіана — з продажем; конвертації немає.
+- Формула результату: `formula_version = "profit-v1"`.
+- Тести: `tests/test_profit.py` — 47 нових; повний набір 282 OK.
