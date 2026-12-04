@@ -391,7 +391,7 @@ class MigrationFourTests(unittest.TestCase):
         init_db(self.path, MIGRATIONS[:3])
         self._insert_legacy("Постачальник  А")
 
-        self.assertEqual(init_db(self.path), [4])
+        self.assertEqual(init_db(self.path), [4, 5])
 
         backups = list((self.dir / "backups").glob("app.pre-migration-*.db"))
         self.assertEqual(len(backups), 1)

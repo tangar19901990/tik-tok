@@ -86,11 +86,37 @@ _ADD_SEARCH_INDEXES = (
     "CREATE INDEX idx_offers_source_key_price ON offers (source_key, price_minor)",
 )
 
+_CREATE_DEAL_ANALYSES = (
+    """
+    CREATE TABLE deal_analyses (
+        id INTEGER PRIMARY KEY,
+        offer_id INTEGER NOT NULL REFERENCES offers (id),
+        created_at TEXT NOT NULL,
+        as_of TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('scored', 'not_scored')),
+        score INTEGER CHECK (score IS NULL OR score BETWEEN 0 AND 100),
+        label TEXT NOT NULL CHECK (label IN (
+            'EXCELLENT_DEAL', 'GOOD_DEAL', 'FAIR', 'WEAK',
+            'REQUIRES_INSPECTION', 'AVOID', 'INSUFFICIENT_DATA'
+        )),
+        hard_stop TEXT CHECK (hard_stop IS NULL OR hard_stop IN ('AVOID', 'REQUIRES_INSPECTION', 'WEAK')),
+        coverage_percent REAL NOT NULL,
+        confidence TEXT CHECK (confidence IS NULL OR confidence IN ('high', 'low')),
+        components_json TEXT NOT NULL,
+        reasons_json TEXT NOT NULL,
+        formula_version TEXT NOT NULL,
+        inputs_json TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX idx_deal_analyses_offer ON deal_analyses (offer_id, created_at)",
+)
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_settings", _CREATE_SETTINGS),
     (2, "create_imports_and_offers", _CREATE_IMPORTS_AND_OFFERS),
     (3, "add_offer_keys", _ADD_OFFER_KEYS),
     (4, "add_search_indexes", _ADD_SEARCH_INDEXES),
+    (5, "create_deal_analyses", _CREATE_DEAL_ANALYSES),
 )
 
 _CREATE_SCHEMA_MIGRATIONS = """
