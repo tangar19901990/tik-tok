@@ -25,6 +25,12 @@
 - Повний набір F001–F007: 174 / 174 OK.
 - Команда: `python -B -m unittest discover -s tests -t .`
 
+## Автоматичний workflow
+
+- Правила записані в `AGENT_RULES.md`: тести → TASK_REPORT → diff/status → commit → push у `origin gt-tires-hunter` без force → перевірка remote.
+- Це порядок дій агента, а не фоновий процес. Він виконується після кожної команди користувача.
+- Заборонено: робота з `main` і `backup-before-gt-tires-hunter`, force-push, публікація секретів і резервних копій, commit при провалених тестах.
+
 ## Відкриті питання
 
 - Немає. F008 не розпочато.
