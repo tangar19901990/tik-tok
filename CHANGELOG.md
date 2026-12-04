@@ -9,3 +9,9 @@
 - Реализованы подключение с `PRAGMA foreign_keys = ON`, таблица `schema_migrations`, применение миграций в транзакциях `BEGIN IMMEDIATE` и откат при ошибке.
 - Перед изменением схемы существующей непустой БД создаётся резервная копия через SQLite Backup API.
 - Тесты: `C:\Users\1\GT_TIRES_HUNTER\.venv\Scripts\python.exe -B -m unittest discover -s tests -t . -v` — 10 тестов, OK.
+
+### F002 — `backup_db` (implemented)
+- Добавлена `backup_db` в `app/db.py`: копия через SQLite Backup API с проверкой `PRAGMA integrity_check`.
+- Резервирование в `init_db` переведено на `backup_db(label="pre-migration")`; поведение и имена файлов сохранены.
+- Добавлены `tests/test_backup.py` (6 тестов).
+- Полный набор: 16 тестов, OK.

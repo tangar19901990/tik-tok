@@ -36,16 +36,27 @@ def _applied_versions(conn):
     return {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
 
 
-def _backup_before_change(conn, db_path):
-    backup_dir = db_path.parent / "backups"
-    backup_dir.mkdir(exist_ok=True)
+def backup_db(path, backup_dir=None, label="manual"):
+    db_path = Path(path)
+    if not db_path.is_file():
+        raise FileNotFoundError(f"Database not found: {db_path}")
+    target_dir = Path(backup_dir) if backup_dir is not None else db_path.parent / "backups"
+    target_dir.mkdir(parents=True, exist_ok=True)
     stamp = _utc_now().strftime("%Y%m%dT%H%M%S%fZ")
-    target = backup_dir / f"{db_path.stem}.pre-migration-{stamp}{db_path.suffix}"
-    destination = sqlite3.connect(target)
+    target = target_dir / f"{db_path.stem}.{label}-{stamp}{db_path.suffix}"
+    source = sqlite3.connect(db_path)
     try:
-        conn.backup(destination)
+        destination = sqlite3.connect(target)
+        try:
+            source.backup(destination)
+            integrity = destination.execute("PRAGMA integrity_check").fetchone()[0]
+        finally:
+            destination.close()
     finally:
-        destination.close()
+        source.close()
+    if integrity != "ok":
+        target.unlink()
+        raise sqlite3.DatabaseError(f"Backup integrity check failed: {integrity}")
     return target
 
 
@@ -83,7 +94,7 @@ def init_db(path, migrations=MIGRATIONS):
         applied = _applied_versions(conn) if has_table else set()
         needs_change = not has_table or any(m[0] not in applied for m in ordered)
         if has_data and needs_change:
-            _backup_before_change(conn, db_path)
+            backup_db(db_path, label="pre-migration")
         conn.execute(_CREATE_SCHEMA_MIGRATIONS)
         applied_now = []
         for migration in ordered:
