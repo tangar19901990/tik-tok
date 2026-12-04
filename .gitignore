@@ -1,0 +1,47 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local SQLite databases and their temporary files
+*.db
+*.sqlite
+*.sqlite3
+*-journal
+*.sqlite-journal
+*.sqlite3-journal
+*.sqlite-wal
+*.sqlite3-wal
+*.sqlite-shm
+*.sqlite3-shm
+
+# Local data, imports and exports
+data/
+imports/
+exports/
+
+# Backups, temporary and editor files
+backups/
+*.bak
+*.tmp
+*.temp
+*.swp
+~$*
+Thumbs.db
+desktop.ini
