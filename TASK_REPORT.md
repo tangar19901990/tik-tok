@@ -1,0 +1,30 @@
+# TASK REPORT — GT TIRES HUNTER V1
+
+## Публікація на GitHub
+
+- Репозиторій: https://github.com/tangar19901990/tik-tok
+- Гілка GT TIRES HUNTER: `gt-tires-hunter` (створена як нова, без force-push)
+- Гілка `main`: не змінювалась (SHA `b00dc77`). Вона належить іншому проєкту (відеопайплайн) і містить відкриті PR #1–#4.
+- Резервна гілка `backup-before-gt-tires-hunter`: не змінювалась (SHA `b00dc77`).
+- Автентифікація: Git Credential Manager у Windows. Токени і паролі в репозиторії та в чаті не зберігаються.
+
+## Стан функцій
+
+| ID | Функція | Статус | Коміт |
+|----|---------|--------|-------|
+| F001 | `init_db` + `schema_migrations` | implemented | `861b067` |
+| F002 | `backup_db` | implemented | `697003c` |
+| F003 | `get_setting` / `set_setting` | implemented | `93da02a` |
+| F004 | i18n RU/UA | implemented | `243bb5d` |
+| F005 | Імпорт товарів (CSV, ручне введення) | implemented | `90adad0` |
+| F006 | Нормалізація розміру, бренду, моделі | implemented | `37a4fb7` |
+| F007 | Пошук і фільтрація пропозицій | implemented | `5075dbb` |
+
+## Тести
+
+- Повний набір F001–F007: 174 / 174 OK.
+- Команда: `python -B -m unittest discover -s tests -t .`
+
+## Відкриті питання
+
+- Немає. F008 не розпочато.
