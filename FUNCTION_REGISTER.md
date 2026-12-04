@@ -11,6 +11,7 @@
 | F005 | Импорт товаров: CSV, ручной ввод, парсер размера, валидатор, дубликаты, превью | `app/tire_size.py`, `app/offer_validation.py`, `app/offers.py`, `app/imports.py`, миграция 2 в `app/db.py` | `sqlite3` (F001), `csv` (стандартная библиотека), F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 6; `tests/test_offer_validation.py` — 16; `tests/test_offers.py` — 10; `tests/test_imports.py` — 23 (всего 55) |
 | F006 | Нормалізація розміру, бренду і моделі: `size_key`, `brand_key`, `model_key`, міграція 3, бекфіл, ключі для можливих дублів | `app/tire_size.py`, `app/normalization.py`, `app/offer_keys.py`, `app/offer_validation.py`, `app/offers.py`, міграція 3 в `app/db.py` | F005, F002 (`backup_db`) | implemented | `tests/test_tire_size.py` — 11; `tests/test_normalization.py` — 10; `tests/test_offer_keys.py` — 7; `tests/test_offers.py` — 24 (нових 14); всього 130 тестів |
 | F007 | Пошук і фільтрація пропозицій: розмір, стан, бренд, модель, ціна (від/до), постачальник, сортування, пагінація, `hide_possible` | `app/search.py`, міграція 4 в `app/db.py`, `source_key` у `app/offers.py` / `app/offer_validation.py` / `app/offer_keys.py` / `app/normalization.py` | F006, F003 (`get_setting`, `default_currency`) | implemented | `tests/test_search.py` — 44 нових; всього 174 тести |
+| F008 | Ринкова статистика: медіана, P25, P75, мін/макс, розмір вибірки, правила довіри, застарілість, виключення з причинами | `app/market_stats.py` (без міграції) | F006, F007 (індекс `idx_offers_size_condition_price`), `datetime` (стандартна бібліотека) | implemented | `tests/test_market_stats.py` — 23 нових; всього 197 тестів |
 
 ## F001 — `init_db` + `schema_migrations`
 
@@ -82,3 +83,15 @@
 - Можливі дублікати (`app/offers.py`): сравнение по `size_key`, `brand_key`, `model_key`, `condition`, цене, валюте, количеству, разным `source_name`. Если нет `brand_key` или `model_key`, проверка не выполняется (это строже, чем в F005, где достаточно было одного поля). Точные дубликаты не менялись.
 - `find_offers(…, width=, aspect=, rim=)` и `size=` по `size_key`. Фильтр `size` не сливает разные суффиксы.
 - Не входит в F006: полный словарь брендов, нечёткое сопоставление, таблица брендов, XLSX.
+
+## F008 — ринкова статистика
+
+- `compute_market_stats(rows, criteria, *, as_of, stale_days=30, exclude_possible_duplicates=True)` (`app/market_stats.py`): чиста функція без запису в БД. Повертає `status`, `confidence`, `sample_size`, `source_count`, `min`, `p25`, `median`, `p75`, `max`, `excluded` з причинами, `comparability`, `formula_version` (`market_stats-v1`).
+- Критерії порівнянності обов'язкові: `size_key`, `condition`, `currency`. Необов'язкові: `brand_key`, `model_key`. Нові й б/в ніколи не змішуються, бо `condition` порівнюється точно.
+- Квартилі: лінійна інтерполяція (`percentile`). Значення в мінорних одиницях, округлені до 2 знаків.
+- Розмір вибірки: менше 3 → `insufficient_data`, діапазон не повертається; 3–4 → `low_confidence`; 5 і більше → `normal`.
+- Застарілість: пропозиція старша за 30 днів від `as_of` за `created_at` виключається з причиною `stale`. Межа 30 днів включно.
+- Інші причини виключення: `price_per_set`, `possible_duplicate` (за замовчуванням), `not_comparable`, `invalid_created_at`.
+- `load_market_rows(conn, criteria)`: лише читання; використовує індекс `idx_offers_size_condition_price`.
+- Не входить у F008: landed cost, економія, ROI, deal score, `last_seen_at` (міграція 5 не створювалась), UI.
+- Тести: `tests/test_market_stats.py` — 23 нових; повний набір 197 OK.
