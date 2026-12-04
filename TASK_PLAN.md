@@ -1,6 +1,6 @@
 # TASK PLAN — F009: собівартість (`landed_cost`) і економія
 
-Статус: **план затверджено користувачем; очікує фінальної технічної перевірки перед реалізацією**. Код не написано, файли застосунку не змінені.
+Статус: **план затверджено користувачем; фінальна технічна перевірка уточнена; очікує окремої команди користувача на реалізацію**. Код не написано, файли застосунку не змінені.
 
 Режим: **тільки без ПДВ**. Архітектура готується до майбутнього режиму з ПДВ, але сам режим не реалізується.
 
@@ -22,22 +22,48 @@
 **`calculate_landed_cost(*, unit_price_minor, quantity, costs, currency, price_is_per="unit", tax_mode="without_vat")`**
 
 - `unit_price_minor` — ціна за одиницю в мінорних одиницях, ціле ≥ 1.
-- `currency` — валюта пропозиції: один із `UAH`, `USD`, `EUR`; інші значення відхиляються. Зберігається без конвертації.
+- `currency` — валюта пропозиції: один із `ALLOWED_CURRENCIES`; інші значення відхиляються. Зберігається без конвертації.
 - `price_is_per` — дозволено лише `"unit"`; перевіряється до розрахунку. Ціна за комплект/лот відхиляється, доки її явно не приведено до ціни за одиницю.
 - `quantity` — ціле від 1 до 10 000.
 - `costs` — словник зі статтями на весь лот: `delivery`, `buyer_fees`, `payment_fees`, `inspection`, `preparation`, `other`. Значення: ціле ≥ 0 або `None` (невідомо).
 - `tax_mode` — дозволено лише `"without_vat"`.
 - Повертає: `purchase_total_minor`, `costs_total_minor`, `total_landed_minor`, `per_unit_minor`, `breakdown`, `is_complete`, `unknown_costs`, `tax_mode`, `formula_version` = `landed_cost-v1`.
+- Якщо будь-яка стаття `None`: `total_landed_minor=None`, `per_unit_minor=None`, `is_complete=False`.
 
 **`calculate_savings(*, per_unit_minor, market_median_minor, market_status, offer_currency, market_currency)`**
 
-- `per_unit_minor` — собівартість за одиницю з попередньої функції. Якщо `None` (неповна собівартість), результат `not_enough_data`.
-- `market_median_minor` — медіана ринку з F008 (мінорні одиниці).
-- `market_status` — статус з F008. Для `insufficient_data` результат `not_enough_data`. Для `low_confidence` розрахунок виконується з позначкою низької довіри. Для `normal` — без позначки.
-- `offer_currency` і `market_currency` — мають збігатися. Інакше відмова без конвертації.
-- Повертає: `saving_per_unit_minor`, `saving_percent`, `basis` = `"оцінка: ціна ринку без витрат"`, `market_status`, `confidence` (`low` або `normal`), або `not_enough_data`.
+- `per_unit_minor` — собівартість за одиницю з `calculate_landed_cost`. Ціле ≥ 1 або `None`. `None` означає неповну собівартість. Нуль, від'ємні значення, `bool`, дробові значення — помилка валідації.
+- `market_median_minor` — медіана ринку з F008 (мінорні одиниці). Ціле ≥ 1 або `None`. `None` — медіани немає. Нуль, від'ємні значення, `bool`, дробові значення — помилка валідації.
+- `market_status` — один із `insufficient_data`, `low_confidence`, `normal`. Інше значення — помилка валідації.
+- `offer_currency`, `market_currency` — кожна окремо перевіряється на належність до `ALLOWED_CURRENCIES`, потім перевіряється їхня рівність.
 
-**Константи:** `TAX_MODES = ("without_vat",)`, `ALLOWED_CURRENCIES = ("UAH", "USD", "EUR")`, `COST_FIELDS`, `FORMULA_VERSION = "landed_cost-v1"`.
+**Порядок перевірок у `calculate_savings`:**
+1. `offer_currency` належить `ALLOWED_CURRENCIES`, інакше помилка валідації.
+2. `market_currency` належить `ALLOWED_CURRENCIES`, інакше помилка валідації.
+3. `offer_currency == market_currency`, інакше помилка валідації (без конвертації).
+4. `market_status` належить допустимим значенням, інакше помилка валідації.
+5. `market_median_minor` коректний або `None`, інакше помилка валідації.
+6. `per_unit_minor` коректний або `None`, інакше помилка валідації.
+7. Якщо `per_unit_minor is None` — результат `not_enough_data` з причиною `incomplete_landed_cost`.
+8. Якщо `market_median_minor is None` — результат `not_enough_data` з причиною `no_market_median`.
+9. Якщо `market_status == "insufficient_data"` — результат `not_enough_data` з причиною `insufficient_market_data`.
+10. Інакше — обчислена економія.
+
+**Єдина структура результату** (однакові ключі в обох випадках):
+
+| Ключ | Обчислено (`status="calculated"`) | Не обчислено (`status="not_enough_data"`) |
+|---|---|---|
+| `status` | `"calculated"` | `"not_enough_data"` |
+| `saving_per_unit_minor` | ціле (може бути від'ємним) | `None` |
+| `saving_percent` | число, 2 знаки | `None` |
+| `basis` | `"оцінка: ціна ринку без витрат"` | `None` |
+| `market_status` | значення з вхідних даних | значення з вхідних даних |
+| `confidence` | `"low"` для `low_confidence`, `"normal"` для `normal` | `None` |
+| `reason` | `None` | одна з причин: `incomplete_landed_cost`, `no_market_median`, `insufficient_market_data` |
+
+Жодного ключа не пропускається, недоступні числові поля мають явне `None`.
+
+**Константи:** `TAX_MODES = ("without_vat",)`, `ALLOWED_CURRENCIES = ("UAH", "USD", "EUR")`, `MARKET_STATUSES = ("insufficient_data", "low_confidence", "normal")`, `COST_FIELDS`, `FORMULA_VERSION = "landed_cost-v1"`.
 
 **Майбутній ПДВ:** окрема функція `calculate_landed_cost_with_vat` додається пізніше. Поточні функції не змінюються. Значення `tax_mode="with_vat"` зараз дає помилку «не реалізовано».
 
@@ -68,38 +94,65 @@
 - Собівартість за одиницю — ROUND_HALF_UP до цілої мінорної одиниці. Приклад: 570001 / 4 = 142500.25 → 142500; 570002 / 4 = 142500.5 → 142501.
 - Відсоток економії — ROUND_HALF_UP до 2 знаків. Приклад: 7500 / 150000 × 100 = 5.00.
 
-**Перевірки:**
+**Перевірки `calculate_landed_cost`:**
 - `unit_price_minor` — ціле ≥ 1; `bool` відхиляється.
 - `quantity` — ціле від 1 до 10 000.
 - Кожна стаття — ціле ≥ 0 або `None`. Від'ємні, дробові, `bool` і рядки відхиляються.
 - `currency` — один із `ALLOWED_CURRENCIES`; інакше відмова.
 - `tax_mode` поза `TAX_MODES` відхиляється.
 - `price_is_per != 'unit'` відхиляється аргументом `price_is_per` до розрахунку.
-- Валюта ринку і пропозиції має збігатися; перевірка в `calculate_savings()` через `offer_currency` і `market_currency`. Автоматичної конвертації немає.
+
+**Перевірки `calculate_savings`:** порядок і правила наведено в розділі 2. Автоматичної конвертації валют немає.
 
 ## 5. Критерії тестування (включно з граничними випадками)
 
+**Формули і округлення**
 1. Приклад із розділу 3: 570000, 142500, економія 7500 і 5.00 %.
 2. Сума статей дорівнює `costs_total_minor`; жодна стаття не губиться.
 3. Округлення собівартості за одиницю: 570001 / 4 → 142500; 570002 / 4 → 142501.
 4. Округлення відсотка: 7500 / 150000 → 5.00; значення з третім знаком після коми округлюється HALF_UP до 2 знаків.
 5. Усі витрати нульові: собівартість дорівнює закупівлі.
 6. Кількість 1: собівартість за одиницю дорівнює повній.
-7. Кількість 1 і 10 000 приймаються; 0 і 10 001 відхиляються.
-8. Від'ємна стаття, дробова стаття, `bool`, рядок — відмова.
-9. `None` у будь-якій статті: `is_complete=False`, `total_landed_minor=None`, перелік `unknown_costs`. Нуль не підставляється.
-10. `tax_mode='with_vat'` — помилка «не реалізовано», результату немає.
-11. Собівартість вища за ринок: економія від'ємна, значення не приховується.
-12. Статус ринку `insufficient_data` або медіана `None`: економія `not_enough_data`.
-13. Економія при неповній собівартості (`per_unit_minor=None`): `not_enough_data`.
-14. Статус ринку `low_confidence`: економія розраховується, `confidence="low"` у результаті.
-15. Статус ринку `normal`: `confidence="normal"` у результаті.
-16. Поле `basis` завжди дорівнює `"оцінка: ціна ринку без витрат"` при обчисленій економії.
-17. Валюти не збігаються (`offer_currency` ≠ `market_currency`): відмова; однакова валюта — розрахунок дозволено.
-18. Валюта поза `ALLOWED_CURRENCIES` (наприклад, `RUB`): відмова.
-19. `price_is_per="set"` або будь-яке значення, крім `"unit"`: відмова до розрахунку.
-20. Детермінованість: однакові входи дають однаковий результат.
-21. Функції не змінюють БД: перевірка вмісту `offers` до і після.
+7. Економія від'ємна, коли собівартість вища за ринок; значення не приховується.
+
+**Вхідні дані `calculate_landed_cost`**
+8. Кількість 1 і 10 000 приймаються; 0 і 10 001 відхиляються.
+9. Від'ємна стаття, дробова стаття, `bool`, рядок — відмова.
+10. `None` у будь-якій статті: `is_complete=False`, `total_landed_minor=None`, `per_unit_minor=None`, перелік `unknown_costs`. Нуль не підставляється.
+11. `tax_mode='with_vat'` — помилка «не реалізовано», результату немає.
+12. `price_is_per="set"` або будь-яке значення, крім `"unit"`: відмова до розрахунку.
+13. `currency='RUB'` у `calculate_landed_cost`: відмова.
+
+**Валюти у `calculate_savings`**
+14. `offer_currency='RUB'`: помилка валідації (перевірка 1).
+15. `market_currency='RUB'`: помилка валідації (перевірка 2).
+16. `offer_currency='UAH'`, `market_currency='USD'`: помилка валідації (перевірка 3), без конвертації.
+17. Обидві валюти однакові і допустимі (`UAH`/`UAH`): розрахунок дозволено.
+18. Невідома валюта і різні валюти одночасно: помилка валідації з першої перевірки (невідома валюта).
+
+**Статус ринку у `calculate_savings`**
+19. `market_status='low_confidence'`: економія розраховується, `confidence="low"`.
+20. `market_status='normal'`: економія розраховується, `confidence="normal"`.
+21. `market_status='insufficient_data'` при коректній медіані: `not_enough_data` з причиною `insufficient_market_data`.
+22. `market_status='unknown'` або інше невідоме значення: помилка валідації.
+
+**Медіана ринку**
+23. `market_median_minor=None` при статусі `normal`: `not_enough_data` з причиною `no_market_median`.
+24. `market_median_minor=0`, від'ємне, `bool`, дробове або рядок: помилка валідації. Нуль і від'ємні значення не використовуються для розрахунку.
+
+**Собівартість за одиницю у `calculate_savings`**
+25. `per_unit_minor=None`: `not_enough_data` з причиною `incomplete_landed_cost`.
+26. `per_unit_minor=0`, від'ємне, `bool`, дробове: помилка валідації.
+
+**Структура результату**
+27. Результати `calculated` і `not_enough_data` мають однаковий набір ключів.
+28. У `not_enough_data` усі числові поля (`saving_per_unit_minor`, `saving_percent`) і `basis`, `confidence` дорівнюють `None`.
+29. Поле `basis` дорівнює `"оцінка: ціна ринку без витрат"` тільки для `calculated`.
+30. Порядок перевірок: при одночасній помилці валюти і `None` у `per_unit_minor` повертається помилка валідації, а не `not_enough_data`.
+
+**Загальне**
+31. Детермінованість: однакові входи дають однаковий результат.
+32. Функції не змінюють БД: перевірка вмісту `offers` до і після.
 
 ## 6. Свідомо не входить у F009
 
