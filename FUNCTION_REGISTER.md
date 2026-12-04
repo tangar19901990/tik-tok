@@ -7,6 +7,7 @@
 | F001 | `init_db` + `schema_migrations` | `app/db.py` | стандартная библиотека `sqlite3` | implemented | `tests/test_db.py` — 10 тестов OK |
 | F002 | `backup_db` | `app/db.py` | стандартная библиотека `sqlite3` (F001) | implemented | `tests/test_backup.py` — 6 тестов OK |
 | F003 | `get_setting` / `set_setting` | `app/settings.py`, миграция 1 в `app/db.py` | `sqlite3` (F001) | implemented | `tests/test_settings.py` — 8 тестов OK |
+| F004 | i18n RU/UA: `get_text`, `get_ui_text`, проверки ключей | `app/i18n.py`, `app/locales/{uk,ru}.json` | F003 (`get_setting`) | implemented | `tests/test_i18n.py` — 15 тестов OK |
 
 ## F001 — `init_db` + `schema_migrations`
 
@@ -37,3 +38,12 @@
   - `default_currency`: по умолчанию `UAH`; допустимо `UAH`, `USD`, `EUR`.
 - Неизвестный ключ и недопустимое или нестроковое значение дают `ValueError`; запись при этом не происходит.
 - Соединение передаётся вызывающим кодом; функции не открывают его сами.
+
+## F004 — i18n RU/UA
+
+- Переводы: `app/locales/uk.json` и `app/locales/ru.json` (плоские словари ключ → строка, UTF-8).
+- `load_catalog(lang)` — читает и проверяет каталог: объект, все ключи и значения строки, значения не пустые и не из одних пробелов. Языки: `ru`, `uk`; иначе `ValueError`.
+- `get_text(lang, key)` — текст по ключу; неизвестный ключ даёт `KeyError` (без тихого фолбэка на другой язык).
+- `get_ui_text(conn, key)` — текст на языке `ui_language` из F003 (по умолчанию `ru`).
+- `find_missing_keys(catalogs)` — для каждого языка возвращает отсортированный список ключей, которых в нём нет.
+- `check_locales()` — проверяет реальные каталоги; пустой результат означает одинаковый набор ключей.

@@ -1,0 +1,12 @@
+{
+  "app.title": "GT TIRES HUNTER",
+  "nav.home": "Главная",
+  "nav.search": "Поиск",
+  "nav.offers": "Предложения",
+  "nav.sources": "Источники",
+  "nav.settings": "Настройки",
+  "settings.ui_language": "Язык интерфейса",
+  "status.ok": "Готово",
+  "status.no_data": "Нет данных",
+  "error.invalid_value": "Некорректное значение"
+}

@@ -20,3 +20,10 @@
 - Добавлена миграция 1 `create_settings` (таблица `settings`) в `app/db.py`.
 - Добавлены `app/settings.py` (`get_setting`, `set_setting`, значения по умолчанию и проверка ключей и значений) и `tests/test_settings.py` (8 тестов).
 - Полный набор: 24 теста, OK.
+
+### F004 — i18n RU/UA (implemented)
+- Добавлены `app/i18n.py`, каталоги `app/locales/uk.json` и `app/locales/ru.json` (одинаковый набор из 10 ключей).
+- Реализованы `get_text`, `get_ui_text` (язык из `ui_language`, F003), `find_missing_keys`, `check_locales`.
+- Добавлены `tests/test_i18n.py` (15 тестов, включая проверку валидации каталога и отсутствия фолбэка между языками).
+- Исправлено: значения из одних пробелов теперь отклоняются `load_catalog` (проверка через `strip()`).
+- Полный набор: 39 тестов, OK. F001–F003 не изменялись.
