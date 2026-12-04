@@ -75,12 +75,19 @@
 
 Поведінка `compute_deal_score` (ПРОПОЗИЦІЯ):
 
-- **`savings=None`** (не передано): компонент «вигода» має статус `missing` з причиною `savings_not_provided`, 0 балів у сумі. Це не помилка і не hard-stop сам по собі.
-- **`savings["status"] == "not_enough_data"`**: компонент «вигода» має статус `missing`, причина = `savings["reason"]`. Якщо причина є `incomplete_landed_cost`, `no_market_median` або `insufficient_market_data`, спрацьовує hard-stop `INSUFFICIENT_DATA` (розділ 5). Це не `ValueError`.
+- **`savings=None`** (не передано): компонент «вигода» має статус `missing` з причиною `savings_not_provided`, 0 балів у сумі. Це дозволений вхід: не `ValueError` і не hard-stop сам по собі.
+- **`savings["status"] == "not_enough_data"`**: компонент «вигода» має статус `missing`, причина = `savings["reason"]`. Якщо причина `incomplete_landed_cost`, спрацьовує hard-stop `INSUFFICIENT_DATA` (через `landed`). Причини `no_market_median` і `insufficient_market_data` автоматично не блокують оцінку: компонент `missing`, а поведінка залежить від Q1 і Q2 (розділ 5.1). Це не `ValueError`.
 - **`savings["status"] == "calculated"`**: компонент статус `available`, бал рахується з `saving_percent` (розділ 4). Якщо `savings["confidence"] == "low"`, діє обмеження довіри (Q7).
 - **Узгодженість входів:** якщо `savings` задано, а `savings["market_status"] != market["status"]`, це `ValueError` (некоректна комбінація входів).
-- **Некоректні значення:** `savings` не `dict` або `None` → `ValueError`; `status="calculated"` з `saving_percent` не числом → `ValueError`.
+- **Некоректні значення:** лише тип `savings`, відмінний від `dict` і `None`, → `ValueError`; `status="calculated"` з `saving_percent` не числом → `ValueError`.
 - `landed["is_complete"] == False` → hard-stop `INSUFFICIENT_DATA` незалежно від `savings`.
+
+### 3.3 Вхід `profit` (використовується лише при Q2 = Б)
+
+- `profit=None` (не передано) — дозволений вхід: компонент «вигода» `missing`, причина `profit_not_provided`. Не `ValueError`.
+- Тип, відмінний від `dict` і `None`, → `ValueError`.
+- Використовуються `status`, `reason`, `sale_price_source`, `profit_minor`, `margin_percent` (розділ 3.1).
+- При Q2 = А `profit` ігнорується, навіть якщо передано.
 
 **Вихід** (однакові ключі в усіх випадках):
 
@@ -102,7 +109,7 @@
 
 | Компонент | Макс. балів | Дані V1 | Статус V1 | Пропозиція |
 |---|---|---|---|---|
-| Вигода за ціною | 30 | `savings["saving_percent"]` (F009) | доступний, якщо `savings` має `status="calculated"` | лінійно: 0 балів при ≤ 0 %, 30 балів при ≥ 15 %, між ними пропорційно; округлення HALF_UP до цілого |
+| Вигода за ціною | 30 | `savings["saving_percent"]` (F009) | доступний, якщо `savings` має `status="calculated"` (Q2 = А) або `profit` валідний (Q2 = Б, розділ 5.1) | лінійно: 0 балів при ≤ 0 %, 30 балів при ≥ 15 %, між ними пропорційно; округлення HALF_UP до цілого |
 | Стан і відповідність | 25 | `condition`, `size_key` = цільовий | частково | `new` 25; `used_inspected` 15; `used_uninspected` 5; `retreaded`, `carcass_only`, `unknown` 0; якщо задано `target_size_key` і не збігається — hard-stop (розділ 5) |
 | Надійність продавця | 15 | тільки назва | відсутній | Q6 |
 | Доставка і наявність | 10 | немає | відсутній | Q6 |
@@ -124,12 +131,39 @@
 | Відсутня ідентичність: `size_key` є `NULL` | `INSUFFICIENT_DATA` | `offers.size_key` | пропозиція |
 | `price_is_per != "unit"` | `INSUFFICIENT_DATA` | `offers.price_is_per` | пропозиція (узгоджено з F009) |
 | `landed["is_complete"]` = `False` | `INSUFFICIENT_DATA` | `landed` | пропозиція |
-| `savings["reason"]` ∈ {`incomplete_landed_cost`, `no_market_median`, `insufficient_market_data`} | `INSUFFICIENT_DATA` | `savings` | пропозиція (розділ 3.2) |
-| F008 `status="insufficient_data"` або немає медіани | `INSUFFICIENT_DATA` | `market` | пропозиція (специфікація §10.2) |
+| `savings["reason"]` = `incomplete_landed_cost` | `INSUFFICIENT_DATA` (через `landed`) | `savings` | пропозиція (розділ 3.2) |
+| `savings["reason"]` ∈ {`no_market_median`, `insufficient_market_data`} | компонент `missing`; `INSUFFICIENT_DATA` лише при Q1 = В (розділ 5.1) | `savings` | пропозиція (розділ 3.2) |
+| F008 `status="insufficient_data"` або немає медіани | не блокує автоматично; див. розділ 5.1 | `market` | пропозиція (специфікація §10.2) |
 | `duplicate_status="possible"` | без hard-stop; лише попередження в `reasons` | `offers.duplicate_status` | пропозиція |
 | `SUSPICIOUS` (підозра на шахрайство) | не реалізується в V1 | — | немає даних |
 
 Hard-stop завжди має пріоритет: якщо спрацював, `score` все одно обчислюється для прозорості, але `label` — hard-stop мітка. Якщо спрацювали кілька умов, порядок пріоритету: `AVOID` > `REQUIRES_INSPECTION` > `INSUFFICIENT_DATA`.
+
+### 5.1 Відсутня медіана F008: різниця між варіантами Q2 (ПРОПОЗИЦІЇ)
+
+Медіана F008 використовується по-різному залежно від джерела «вигоди», тому її відсутність не можна трактувати однаково.
+
+| | Q2 = А (F009 `savings`) | Q2 = Б (F010 `profit`) |
+|---|---|---|
+| Де медіана є еталоном | у `calculate_savings`, як база економії | у `calculate_profit`, лише якщо ціна не задана вручну (`sale_price_source="market_median"`) |
+| Що означає відсутня медіана | економії немає, бо немає еталона | немає, якщо ціна задана вручну: розрахунок прибутку валідний |
+| Автоматичний `INSUFFICIENT_DATA` | ні; Q1 визначає (А або Б — `missing`, В — `INSUFFICIENT_DATA`) | ні, якщо `profit["status"]="calculated"` з `sale_price_source="manual"` |
+
+**Правила Q2 = А (ПРОПОЗИЦІЯ):**
+- `savings["reason"]` ∈ {`no_market_median`, `insufficient_market_data`} → компонент «вигода» `missing`. `INSUFFICIENT_DATA` лише при Q1 = В.
+- Окремого hard-stop за статусом F008 немає: усе, що потрібно, передається через `savings`.
+- Обмеження довіри (Q7) діють, бо оцінка використовує F008 через `savings`.
+- `profit` ігнорується, навіть якщо передано.
+
+**Правила Q2 = Б (ПРОПОЗИЦІЯ):**
+- `profit["status"]="calculated"` і `sale_price_source="manual"` → вигода береться з `profit`. Ринкова медіана не потрібна, hard-stop через F008 не застосовується, обмеження Q7 за F008 не застосовуються.
+- `profit["status"]="calculated"` і `sale_price_source="market_median"` → медіана була використана в `profit`; оцінка рахується, а обмеження Q7 застосовуються за `market`.
+- `profit["reason"]="no_sale_price"` → компонент «вигода» `missing`, причина `no_sale_price`. Ціни немає ні вручну, ні з медіани, тому `INSUFFICIENT_DATA` (ПРОПОЗИЦІЯ, істотний вхід відсутній).
+- `profit["reason"]="unknown_sale_costs"` → компонент `missing`, причина `unknown_sale_costs`; hard-stop немає.
+- `profit["reason"]="incomplete_landed_cost"` → `INSUFFICIENT_DATA` через `landed`.
+- `profit=None` → компонент `missing`, причина `profit_not_provided`; не `ValueError`.
+
+**Різниця, яку не можна губити:** при Q2 = А відсутність медіани знімає єдине джерело вигоди, тому оцінка без неї неповна. При Q2 = Б ручна ціна продажу дає валідний прибуток без медіани, тож автоматично блокувати оцінку через відсутність медіани було б помилкою.
 
 ## 6. Пороги міток і довіра (ПРОПОЗИЦІЇ зі специфікації)
 
@@ -165,7 +199,7 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 - `condition` поза допустимим переліком → `ValueError`.
 - `size_key`, `target_size_key` — рядок або `None`; інші типи → `ValueError`.
 - `savings=None` — компонент «вигода» має статус `missing` (розділ 3.2); розрахунок не падає.
-- `savings` — `dict` з ключами розділу 3.2 або `None`; інший тип → `ValueError`.
+- `savings` — `dict` з ключами розділу 3.2 або `None` (дозволений вхід). `ValueError` — лише для типу, відмінного від `dict` і `None`.
 - `profit=None` — не впливає на оцінку за замовчуванням.
 - `market_status` / `status` поза відомими значеннями → `ValueError`.
 - Відсутність даних (`None`, `not_enough_data`) **не є** `ValueError`; вона дає відповідний статус компонента або hard-stop (узгоджено з F010, рішення від 2026-12-04).
@@ -184,6 +218,8 @@ Hard-stop завжди має пріоритет: якщо спрацював, `
 9. Функція не відкриває БД і не змінює `landed`, `profit`, `market`, `offer`.
 10. `formula_version = "deal-score-v1"` у кожному результаті.
 11. Усі існуючі тести F001–F010 проходять без змін.
+12. Відсутня медіана F008 сама по собі не дає `INSUFFICIENT_DATA`, якщо вигода береться з валідного `profit` з ручною ціною (Q2 = Б).
+13. Відсутня медіана при Q2 = А не блокує оцінку автоматично; поведінка повністю визначається Q1 і описана в розділі 5.1.
 
 ## 10. Перелік тестів (ПРОПОЗИЦІЯ, `tests/test_deal_score.py`)
 
@@ -203,8 +239,8 @@ Hard-stop:
 9. `used_uninspected` → `REQUIRES_INSPECTION`, не автоматична купівля.
 10. `size_key=None` → `INSUFFICIENT_DATA`.
 11. `price_is_per="set"` → `INSUFFICIENT_DATA`.
-12. F009 `not_enough_data` → `INSUFFICIENT_DATA`.
-13. F008 `insufficient_data` → `INSUFFICIENT_DATA`.
+12. `savings["reason"]="incomplete_landed_cost"` → `INSUFFICIENT_DATA` (через `landed`).
+13. Q2 = А: `savings["reason"]` ∈ {`no_market_median`, `insufficient_market_data`} → компонент «вигода» `missing`; `INSUFFICIENT_DATA` лише при Q1 = В.
 14. Кілька hard-stop одночасно → пріоритет `AVOID` > `REQUIRES_INSPECTION` > `INSUFFICIENT_DATA`.
 15. `possible` дубль → не hard-stop, є попередження в `reasons`.
 
@@ -224,13 +260,21 @@ Hard-stop:
 
 Інтеграція:
 26. Інтеграція: `calculate_landed_cost` (570000 total, 4 шт, `per_unit_minor` 142500) → `calculate_savings(per_unit_minor=142500, market_median_minor=150000, market_status="normal", offer_currency="UAH", market_currency="UAH")` → `compute_deal_score(landed=..., savings=..., market=..., ...)`; `saving_percent` = 5.0 береться з `savings`; мітка відповідає очікуваній. `market` — словник з `status="normal"` і `confidence`, що узгоджується з `savings["market_status"]`.
-27. `savings` = `not_enough_data` з `reason="insufficient_market_data"` → компонент `missing`, мітка `INSUFFICIENT_DATA`.
-28. `savings` = `not_enough_data` з `reason="no_market_median"` → мітка `INSUFFICIENT_DATA`.
+27. Q2 = А, `savings` = `not_enough_data` з `reason="insufficient_market_data"` → компонент `missing`; мітка `INSUFFICIENT_DATA` лише при Q1 = В.
+28. Q2 = А, `savings` = `not_enough_data` з `reason="no_market_median"` → компонент «вигода» `missing`; мітка `INSUFFICIENT_DATA` лише при Q1 = В.
 29. `savings` = `not_enough_data` з `reason="incomplete_landed_cost"` → мітка `INSUFFICIENT_DATA`.
 30. `savings` = `calculated` з `confidence="low"` → мітка не вище `FAIR`, `confidence="low"`.
 31. `savings["market_status"]` ≠ `market["status"]` → `ValueError`.
 32. `savings` = `calculated` з `saving_percent=None` → `ValueError`.
 33. `landed["is_complete"]` = `False` при `savings` = `calculated` → мітка `INSUFFICIENT_DATA` (hard-stop з `landed`).
+34. Q2 = Б: `profit` = `calculated` з `sale_price_source="manual"`, `market` = `insufficient_data` без медіани → оцінка рахується; мітка НЕ `INSUFFICIENT_DATA` через медіану; обмеження Q7 за `market` не застосовуються.
+35. Q2 = Б: `profit["reason"]="no_sale_price"` → компонент «вигода» `missing` з причиною `no_sale_price`; мітка `INSUFFICIENT_DATA` (ПРОПОЗИЦІЯ).
+36. Q2 = Б: `profit["reason"]="unknown_sale_costs"` → компонент `missing`; hard-stop немає.
+37. Q2 = Б: `profit=None` → компонент `missing` з причиною `profit_not_provided`; не `ValueError`.
+38. Q2 = Б: `profit` типу, відмінного від `dict` і `None` (наприклад, рядок) → `ValueError`.
+39. Q2 = А: `profit` передано з валідними значеннями → результат ідентичний `profit=None` (ігнорується).
+40. Q2 = А: `savings["reason"]="no_market_median"` → компонент `missing`; при Q1 = В → `INSUFFICIENT_DATA`; при Q1 = А → нормалізація за доступними компонентами.
+41. `savings` типу, відмінного від `dict` і `None` (наприклад, рядок) → `ValueError`; `savings=None` → компонент `missing`, `savings_not_provided`, не `ValueError`.
 
 ## 11. Ризики
 
@@ -251,7 +295,7 @@ Hard-stop:
 
 **Q2. Джерело компонента «вигода».**
 - А (рекомендовано): F009 `saving_percent` (економія відносно медіани пропозицій, вже позначена як оцінка).
-- Б: F010 `margin_percent`. Має циклічність, бо ціна продажу за замовчуванням — медіана F008.
+- Б: F010 `margin_percent`. Має циклічність, бо ціна продажу за замовчуванням — медіана F008. Якщо ціна задана вручну, відсутність медіани не блокує оцінку (розділ 5.1).
 - Чи потрібне окреме «коефіцієнт знижки переговорів» з специфікації §10.4? Зараз його немає ні в F010, ні в F011.
 
 **Q3. Цільові вимоги до шини.**
