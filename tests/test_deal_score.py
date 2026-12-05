@@ -468,6 +468,21 @@ class DealAnalysisStorageTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row, ("not_scored", None, "INSUFFICIENT_DATA", "[]"))
 
+    def test_set_price_carcass_only_is_saved_as_avoid(self):
+        result = compute_deal_score(
+            savings=_savings(15.0),
+            market=_market(),
+            offer={**self._offer_from_db(), "price_is_per": "set", "condition": "carcass_only"},
+            as_of=AS_OF,
+            target_size_key=SIZE,
+        )
+        analysis_id = save_deal_analysis(self.conn, offer_id=self.offer_id, result=result, created_at=self.created_at)
+        row = self.conn.execute(
+            "SELECT status, score, label, hard_stop FROM deal_analyses WHERE id = ?",
+            (analysis_id,),
+        ).fetchone()
+        self.assertEqual(row, ("not_scored", None, "AVOID", "AVOID"))
+
     def test_formula_version_mismatch_is_rejected(self):
         result = {**self._result(), "formula_version": "other"}
         with self.assertRaises(ValueError):

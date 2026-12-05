@@ -17,7 +17,7 @@
 
 ## Наступна функція
 
-- **F011 — оцінка угоди (`deal_score`)**: `implemented`. `app/deal_score.py`, міграція 5 (`deal_analyses`), 49 тестів. Правила — `TASK_PLAN.md`. Для `price_is_per="set"`: `status="not_scored"`, `score=None`; hard-stop (`AVOID`, `REQUIRES_INSPECTION`, `WEAK`) зберігається, без hard-stop — `INSUFFICIENT_DATA`.
+- **F011 — оцінка угоди (`deal_score`)**: `implemented`. `app/deal_score.py`, міграція 5 (`deal_analyses`), 50 тестів. Правила — `TASK_PLAN.md`. Для `price_is_per="set"`: `status="not_scored"`, `score=None`; hard-stop (`AVOID`, `REQUIRES_INSPECTION`, `WEAK`) зберігається, без hard-stop — `INSUFFICIENT_DATA`.
 - **F012 — база продавців**: `planned`, окремий етап після F011 (міграція 6). План у `TASK_PLAN_F012.md`: картка продавця, зв'язок із пропозиціями, історія цін, дублікати за нормалізованим телефоном. Узгоджено S6 (міграція 6) і S11 (F011 не читає `sellers`); S1–S5, S7–S10, S12 відкриті. F011 не змінюється; реалізація лише за окремим дозволом.
 - Режим з ПДВ і податкові правила залишаються відкритими (див. `DECISIONS.md`); до них не належить F010.
 
@@ -28,7 +28,7 @@
 | F001–F008 | див. `FUNCTION_REGISTER.md` і `TASK_REPORT.md` | `861b067` … `14505a4` |
 | F009 | собівартість (`landed_cost`) і економія відносно медіани F008, без ПДВ | `9029991` |
 | F010 | прибуток, ROI, маржа і ціна беззбитковості, без ПДВ | `a588921` |
-| F011 | оцінка угоди (`deal_score`), міграція 5 | `264eead` (реалізація); `c667d32` (виправлення `set`-ціни); hard-stop для `set` — у наступному коміті (`git log -1`) |
+| F011 | оцінка угоди (`deal_score`), міграція 5 | `264eead` (реалізація); `c667d32` (виправлення `set`-ціни); hard-stop для `set` — `93241c5` |
 
 ## Документи з §17 специфікації
 
