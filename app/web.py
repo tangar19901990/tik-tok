@@ -862,7 +862,7 @@ class Handler(BaseHTTPRequestHandler):
     def _security_headers(self):
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Cache-Control", "no-store")
 
     def _send_bytes(self, status, data, content_type):

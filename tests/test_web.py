@@ -123,7 +123,7 @@ class PageAndSecurityTests(ServerTestCase):
         _, _, response = self.call("GET", "/")
         self.assertIn("default-src 'self'", response.getheader("Content-Security-Policy"))
         self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
-        self.assertEqual(response.getheader("Referrer-Policy"), "no-referrer")
+        self.assertEqual(response.getheader("Referrer-Policy"), "same-origin")
 
     def test_server_binds_to_loopback_only(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
@@ -161,6 +161,29 @@ class PageAndSecurityTests(ServerTestCase):
             "POST", "/offers/new", form={"source_name": "A"}, headers={"Origin": "http://evil.example"}
         )
         self.assertEqual(status, 403)
+
+    def test_post_with_null_origin_is_rejected(self):
+        status, _, _ = self.call(
+            "POST", "/offers/new", form={"source_name": "A"}, headers={"Origin": "null"}
+        )
+        self.assertEqual(status, 403)
+
+    def test_post_with_same_origin_is_accepted(self):
+        status, _, _ = self.call("POST", "/offers/new", form={
+            "source_name": "Origin Ok",
+            "size": "385/65 R22.5",
+            "price": "1250",
+            "currency": "UAH",
+            "quantity": "1",
+            "condition": "new",
+            "brand": "Michelin",
+            "model": "X Multi",
+            "listing_id": "O-1",
+            "url": "https://example.com/o-1",
+            "price_is_per": "unit",
+        }, headers={"Origin": f"http://127.0.0.1:{self.port}"})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.count_offers(), 1)
 
     def test_oversized_form_is_rejected_before_reading(self):
         status, _, _ = self.call("POST", "/offers/new", headers={"Content-Length": "70000"})
