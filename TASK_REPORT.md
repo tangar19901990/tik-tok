@@ -22,13 +22,14 @@
 | F008 | Ринкова статистика (медіана, квартилі, правила довіри, застарілість) | implemented | `14505a4` |
 | F009 | Собівартість (`landed_cost`) і економія відносно медіани F008, режим без ПДВ | implemented | `9029991` |
 | F010 | Прибуток, ROI, маржа і ціна беззбитковості, режим без ПДВ | implemented | `a588921` |
-| F011 | Оцінка вигідності угоди (`deal_score`) | implemented: `app/deal_score.py`, міграція 5 (`deal_analyses`); реалізація `264eead`; виправлення `price_is_per="set"` — у коміті після `264eead` (`git log -1`) | `264eead` + наступний |
+| F011 | Оцінка вигідності угоди (`deal_score`) | implemented: `app/deal_score.py`, міграція 5 (`deal_analyses`); реалізація `264eead`; виправлення `price_is_per="set"` — `c667d32`; hard-stop для `set`-цін і канонічний розмір у тестах — у наступному коміті (`git log -1`) | `264eead`, `c667d32`, наступний |
 | F012 | База продавців (картка, зв'язок із пропозиціями, історія цін, дублікати за телефоном) | план підготовлено (`TASK_PLAN_F012.md`); код і БД не змінено; реалізація лише за окремим дозволом | — |
 
 ## Тести
 
-- Повний набір F001–F011: 326 / 326 OK (запуск через `.venv`).
-- F011: `tests/test_deal_score.py` — 44 / 44 OK (у т.ч. 3 тести для `price_is_per="set"`).
+- Повний набір F001–F011: 331 / 331 OK (запуск через `.venv`).
+- F011: `tests/test_deal_score.py` — 49 / 49 OK (у т.ч. 8 тестів для `price_is_per="set"`: hard-stop `AVOID` / `REQUIRES_INSPECTION` / `WEAK`, пріоритет `AVOID`, `INSUFFICIENT_DATA` без hard-stop, збереження в БД).
+- Попереднє виправлення F011: `c667d32` (`set`-ціна → `not_scored`, без урахування hard-stop).
 - F010: `tests/test_profit.py` — 47 / 47 OK.
 - Команда: `python -B -m unittest discover -s tests -t .`
 

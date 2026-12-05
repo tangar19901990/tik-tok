@@ -14,7 +14,7 @@
 | F008 | Ринкова статистика: медіана, P25, P75, мін/макс, розмір вибірки, правила довіри, застарілість, виключення з причинами | `app/market_stats.py` (без міграції) | F006, F007 (індекс `idx_offers_size_condition_price`), `datetime` (стандартна бібліотека) | implemented | `tests/test_market_stats.py` — 23 нових; всього 197 тестів |
 | F009 | Собівартість (`landed_cost`) і економія відносно медіани F008: режим без ПДВ, невідомі витрати без підстановки нуля, валідація валют і статусів ринку | `app/landed_cost.py` (без міграції) | F008 (статус і медіана ринку як вхід), без БД | implemented | `tests/test_landed_cost.py` — 38 нових; всього 235 тестів |
 | F010 | Прибуток, ROI, маржа і ціна беззбитковості: `calculate_profit`; ціна за замовчуванням — медіана F008, ручна ціна без ринкових даних; фіксована комісія за одиницю; лише повна партія | `app/profit.py` (без міграції) | F009 (`total_landed_minor`), F008 (медіана як ціна за замовчуванням), без БД | implemented | `tests/test_profit.py` — 47 нових; всього 282 тести |
-| F011 | Оцінка угоди `deal_score`: вигода 45, стан 25, сумісність 15, ринкові дані 15; покриття, обмеження, hard-stop; окрема функція збереження історії | `app/deal_score.py`, міграція 5 (`deal_analyses`) в `app/db.py` | F009 (`saving_percent`), F008 (статус і `sample_size`), `app/offers.py` (тести); без читання `sellers` | implemented | `tests/test_deal_score.py` — 44 нових; всього 326 тестів |
+| F011 | Оцінка угоди `deal_score`: вигода 45, стан 25, сумісність 15, ринкові дані 15; покриття, обмеження, hard-stop; окрема функція збереження історії | `app/deal_score.py`, міграція 5 (`deal_analyses`) в `app/db.py` | F009 (`saving_percent`), F008 (статус і `sample_size`), `app/offers.py` (тести); без читання `sellers` | implemented | `tests/test_deal_score.py` — 49 нових; всього 331 тест |
 | F012 | База продавців: картка продавця, зв'язок із пропозиціями, історія цін, нормалізований телефон, статус перевірки, пошук і дублікати | `app/sellers.py` (планується, не створено) | F005–F006 (`offers`), F008 не потрібна | planned | `tests/test_sellers.py` (планується) |
 
 ## F001 — `init_db` + `schema_migrations`
@@ -125,5 +125,5 @@
   - Пріоритет hard-stop: `AVOID` > `REQUIRES_INSPECTION` > `WEAK`.
 - `save_deal_analysis(conn, *, offer_id, result, created_at) -> int`: записує результат у `deal_analyses` (міграція 5). Персональні дані продавців і `raw_json` не записуються.
 - Формула: `formula_version = "deal-score-v1"`.
-- Тести: `tests/test_deal_score.py` — 44 нових (включно з виправленням `price_is_per="set"`). Повний набір 326 OK.
-- `price_is_per="set"`: без приведення до ціни за одиницю повертає `status="not_scored"`, `score=None`, `label="INSUFFICIENT_DATA"`.
+- Тести: `tests/test_deal_score.py` — 49 нових (включно з виправленням `price_is_per="set"`). Повний набір 331 OK.
+- `price_is_per="set"`: без приведення до ціни за одиницю повертає `status="not_scored"`, `score=None`. Hard-stop зберігається: `label` і `hard_stop` = `AVOID` / `REQUIRES_INSPECTION` / `WEAK`; `INSUFFICIENT_DATA` лише без hard-stop.

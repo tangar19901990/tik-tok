@@ -11,7 +11,7 @@ from app.landed_cost import calculate_landed_cost, calculate_savings
 from app.offers import add_manual_offer
 
 AS_OF = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
-SIZE = "385/65R22.5"
+SIZE = "385/65 R22.5"
 
 
 def _market(status="normal"):
@@ -134,14 +134,14 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual((component["points"], component["status"]), (15, "available"))
 
     def test_mismatched_size_is_avoid(self):
-        result = _score(savings=_savings(15.0), target="315/80R22.5")
+        result = _score(savings=_savings(15.0), target="315/80 R22.5")
         self.assertEqual(result["label"], "AVOID")
         self.assertEqual(result["hard_stop"], "AVOID")
 
     def test_avoid_has_priority_over_requires_inspection(self):
         result = _score(
             savings=_savings(15.0),
-            offer=_offer(condition="used_uninspected", size_key="315/80R22.5"),
+            offer=_offer(condition="used_uninspected", size_key="315/80 R22.5"),
             target=SIZE,
         )
         self.assertEqual(result["label"], "AVOID")
@@ -259,9 +259,49 @@ class PriceUnitTests(unittest.TestCase):
         self.assertIsNone(result["confidence"])
         self.assertEqual(result["inputs"]["offer"]["price_is_per"], "set")
 
-    def test_set_price_overrides_hard_stop_label(self):
+    def test_set_price_carcass_only_is_avoid(self):
         result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set", condition="carcass_only"))
+        self.assertEqual(result["status"], "not_scored")
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["label"], "AVOID")
+        self.assertEqual(result["hard_stop"], "AVOID")
+
+    def test_set_price_size_mismatch_is_avoid(self):
+        result = _score(
+            savings=_savings(15.0),
+            offer=_offer(price_is_per="set", size_key="315/80 R22.5"),
+            target=SIZE,
+        )
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["label"], "AVOID")
+        self.assertEqual(result["hard_stop"], "AVOID")
+
+    def test_set_price_used_uninspected_is_requires_inspection(self):
+        result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set", condition="used_uninspected"))
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["label"], "REQUIRES_INSPECTION")
+        self.assertEqual(result["hard_stop"], "REQUIRES_INSPECTION")
+
+    def test_set_price_retreaded_is_weak(self):
+        result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set", condition="retreaded"))
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["label"], "WEAK")
+        self.assertEqual(result["hard_stop"], "WEAK")
+
+    def test_set_price_avoid_has_priority_over_other_hard_stops(self):
+        result = _score(
+            savings=_savings(15.0),
+            offer=_offer(price_is_per="set", condition="carcass_only", size_key="315/80 R22.5"),
+            target=SIZE,
+        )
+        self.assertEqual(result["label"], "AVOID")
+        self.assertEqual(result["hard_stop"], "AVOID")
+
+    def test_set_price_without_hard_stop_is_insufficient_data(self):
+        result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set", condition="used_inspected"), target=SIZE)
+        self.assertIsNone(result["score"])
         self.assertEqual(result["label"], "INSUFFICIENT_DATA")
+        self.assertIsNone(result["hard_stop"])
 
 
 class ValidationTests(unittest.TestCase):

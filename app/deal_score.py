@@ -144,6 +144,22 @@ def _snapshot(savings, market, offer, created_at, target_size_key):
     }
 
 
+def _hard_stops(condition, size_key, target_size_key):
+    hits = []
+    if condition in HARD_STOP_TEXT:
+        hits.append(condition)
+    if target_size_key is not None and size_key is not None and size_key != target_size_key:
+        hits.append("size_mismatch")
+    label = None
+    texts = []
+    for code in hits:
+        hit_label, text = HARD_STOP_TEXT[code]
+        texts.append(text)
+        if label is None or HARD_STOP_PRIORITY.index(hit_label) < HARD_STOP_PRIORITY.index(label):
+            label = hit_label
+    return label, texts
+
+
 def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
     if not isinstance(as_of, datetime) or as_of.tzinfo is None:
         raise ValueError("as_of має бути datetime з часовою зоною")
@@ -165,15 +181,16 @@ def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
     inputs = _snapshot(savings, market, offer, created_at, target_size_key)
 
     if offer["price_is_per"] == "set":
+        hard_label, hard_texts = _hard_stops(offer["condition"], offer.get("size_key"), target_size_key)
         return {
             "status": "not_scored",
             "score": None,
-            "label": "INSUFFICIENT_DATA",
-            "hard_stop": None,
+            "label": hard_label or "INSUFFICIENT_DATA",
+            "hard_stop": hard_label,
             "components": [],
             "coverage_percent": 0.0,
             "confidence": None,
-            "reasons": ["Ціна вказана за комплект: потрібне приведення до ціни за одиницю."],
+            "reasons": [*hard_texts, "Ціна вказана за комплект: потрібне приведення до ціни за одиницю."],
             "as_of": as_of.isoformat(timespec="seconds"),
             "inputs": inputs,
             "formula_version": FORMULA_VERSION,
@@ -186,12 +203,6 @@ def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
         _compatibility_component(offer.get("size_key"), target_size_key),
         _market_component(market["status"]),
     ]
-
-    hard_hits = []
-    if condition in HARD_STOP_TEXT:
-        hard_hits.append(condition)
-    if target_size_key is not None and offer.get("size_key") is not None and offer["size_key"] != target_size_key:
-        hard_hits.append("size_mismatch")
 
     available = [c for c in components if c["status"] == "available"]
     available_max = sum(c["max_points"] for c in available)
@@ -219,12 +230,8 @@ def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
                 f"{MISSING_REASON_TEXT.get(component['reason'], component['reason'])}."
             )
 
-    hard_label = None
-    for code in hard_hits:
-        hit_label, text = HARD_STOP_TEXT[code]
-        reasons.append(text)
-        if hard_label is None or HARD_STOP_PRIORITY.index(hit_label) < HARD_STOP_PRIORITY.index(hard_label):
-            hard_label = hit_label
+    hard_label, hard_texts = _hard_stops(condition, offer.get("size_key"), target_size_key)
+    reasons.extend(hard_texts)
 
     if offer["duplicate_status"] == "possible":
         reasons.append("Пропозиція позначена як можливий дублікат.")
