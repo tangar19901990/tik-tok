@@ -248,6 +248,22 @@ class ScoreAndLabelTests(unittest.TestCase):
         self.assertTrue(any("дублікат" in reason for reason in duplicate["reasons"]))
 
 
+class PriceUnitTests(unittest.TestCase):
+    def test_set_price_is_insufficient_data_without_score(self):
+        result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set"), target=SIZE)
+        self.assertEqual(result["status"], "not_scored")
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["label"], "INSUFFICIENT_DATA")
+        self.assertIsNone(result["hard_stop"])
+        self.assertEqual(result["components"], [])
+        self.assertIsNone(result["confidence"])
+        self.assertEqual(result["inputs"]["offer"]["price_is_per"], "set")
+
+    def test_set_price_overrides_hard_stop_label(self):
+        result = _score(savings=_savings(15.0), offer=_offer(price_is_per="set", condition="carcass_only"))
+        self.assertEqual(result["label"], "INSUFFICIENT_DATA")
+
+
 class ValidationTests(unittest.TestCase):
     def test_savings_wrong_type_raises(self):
         with self.assertRaises(ValueError):
@@ -396,6 +412,21 @@ class DealAnalysisStorageTests(unittest.TestCase):
     def test_unknown_offer_is_rejected_by_foreign_key(self):
         with self.assertRaises(sqlite3.IntegrityError):
             save_deal_analysis(self.conn, offer_id=999999, result=self._result(), created_at=self.created_at)
+
+    def test_set_price_result_is_saved_as_not_scored(self):
+        result = compute_deal_score(
+            savings=_savings(15.0),
+            market=_market(),
+            offer={**self._offer_from_db(), "price_is_per": "set"},
+            as_of=AS_OF,
+            target_size_key=SIZE,
+        )
+        analysis_id = save_deal_analysis(self.conn, offer_id=self.offer_id, result=result, created_at=self.created_at)
+        row = self.conn.execute(
+            "SELECT status, score, label, components_json FROM deal_analyses WHERE id = ?",
+            (analysis_id,),
+        ).fetchone()
+        self.assertEqual(row, ("not_scored", None, "INSUFFICIENT_DATA", "[]"))
 
     def test_formula_version_mismatch_is_rejected(self):
         result = {**self._result(), "formula_version": "other"}

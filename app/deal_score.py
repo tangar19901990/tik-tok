@@ -129,6 +129,21 @@ def _label_for(score):
     return "WEAK"
 
 
+def _snapshot(savings, market, offer, created_at, target_size_key):
+    return {
+        "savings": copy.deepcopy(savings),
+        "market": copy.deepcopy(market),
+        "offer": {
+            "condition": offer["condition"],
+            "size_key": offer.get("size_key"),
+            "price_is_per": offer["price_is_per"],
+            "created_at": created_at.isoformat(timespec="seconds"),
+            "duplicate_status": offer["duplicate_status"],
+        },
+        "target_size_key": target_size_key,
+    }
+
+
 def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
     if not isinstance(as_of, datetime) or as_of.tzinfo is None:
         raise ValueError("as_of має бути datetime з часовою зоною")
@@ -147,6 +162,22 @@ def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
             raise ValueError(f"{name} має бути рядком або None")
     created_at = _parse_created_at(offer.get("created_at"), as_of)
     _check_savings(savings, market["status"])
+    inputs = _snapshot(savings, market, offer, created_at, target_size_key)
+
+    if offer["price_is_per"] == "set":
+        return {
+            "status": "not_scored",
+            "score": None,
+            "label": "INSUFFICIENT_DATA",
+            "hard_stop": None,
+            "components": [],
+            "coverage_percent": 0.0,
+            "confidence": None,
+            "reasons": ["Ціна вказана за комплект: потрібне приведення до ціни за одиницю."],
+            "as_of": as_of.isoformat(timespec="seconds"),
+            "inputs": inputs,
+            "formula_version": FORMULA_VERSION,
+        }
 
     condition = offer["condition"]
     components = [
@@ -217,18 +248,7 @@ def compute_deal_score(*, savings, market, offer, as_of, target_size_key=None):
         "confidence": confidence,
         "reasons": reasons,
         "as_of": as_of.isoformat(timespec="seconds"),
-        "inputs": {
-            "savings": copy.deepcopy(savings),
-            "market": copy.deepcopy(market),
-            "offer": {
-                "condition": condition,
-                "size_key": offer.get("size_key"),
-                "price_is_per": offer["price_is_per"],
-                "created_at": created_at.isoformat(timespec="seconds"),
-                "duplicate_status": offer["duplicate_status"],
-            },
-            "target_size_key": target_size_key,
-        },
+        "inputs": inputs,
         "formula_version": FORMULA_VERSION,
     }
 
