@@ -47,7 +47,7 @@ TIRE_TAGS = {"tire", "tires", "tyre", "tyres", "tread", "rim", "rims", "wheel",
              "wheels", "rubber"}
 
 
-SPOKEN_TO_SHOWN = {"Джі Ті Тайрс": "GTTIRES"}   # caption shows GT TIRES
+SPOKEN_TO_SHOWN = {"Джі Ті Тайрс": "GTTIRES", "Ер": "R", "Ве": "V"}  # spoken -> shown
 SHOWN_FINAL = {"GTTIRES": "GT TIRES"}
 
 
@@ -70,6 +70,24 @@ def merge_spoken(events):
                 words[i:i + n] = [merged]
             i += 1
     return words
+
+
+_orig_group = captions.group_words
+
+
+def group_at_pauses(words, pause=0.2):
+    runs, cur = [], []
+    for w in words:
+        if cur and w[1] - cur[-1][2] > pause:
+            runs.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        runs.append(cur)
+    return [chunk for r in runs for chunk in _orig_group(r)]
+
+
+captions.group_words = group_at_pauses
 
 
 def run(cmd):
@@ -330,7 +348,7 @@ def build(video):
     script = " ".join(s["say"] for s in scenes)
     shown = script
     for spoken, token in SPOKEN_TO_SHOWN.items():
-        shown = shown.replace(spoken, token)
+        shown = re.sub(r"(?<!\w)" + re.escape(spoken) + r"(?!\w)", token, shown)
     ass = TEMP / "captions.ass"
     captions.write_ass(merge_spoken(all_events), shown, total, ass)
     text = ass.read_text(encoding="utf-8")
