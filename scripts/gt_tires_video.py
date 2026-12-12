@@ -294,7 +294,8 @@ def scene_clip(media, base_png, panel_png, seconds, idx, target):
         base = (f"[0:v]scale={W*2}:{H*2}:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop={W*2}:{H*2},{zp},format=rgba")
     else:
-        src = ["-stream_loop", "-1", "-i", media["path"]]
+        # skip the first second: stock clips often open with a fade from black
+        src = ["-stream_loop", "-1", "-ss", "1.2", "-i", media["path"]]
         base = (f"[0:v]fps={FPS},scale={int(W*1.5)}:{int(H*1.5)}:force_original_aspect_ratio=increase"
                 f":flags=lanczos,crop={int(W*1.5)}:{int(H*1.5)},{zp},format=rgba")
     cut = "fade=t=in:st=0:d=0.3" if idx == 0 else "fade=t=in:st=0:d=0.14:color=white"
