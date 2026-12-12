@@ -1,0 +1,175 @@
+[
+  {
+    "id": "01-marking",
+    "title": "Що означає 205/55 R16 91V на шині",
+    "voice": "uk-UA-OstapNeural",
+    "marking": [
+      "205",
+      "/",
+      "55",
+      " ",
+      "R",
+      "16",
+      " ",
+      "91",
+      "V"
+    ],
+    "sources": [
+      "Goodyear: https://www.goodyear.eu/en_gb/consumer/learn/how-to-read-tyre-sidewall.html"
+    ],
+    "scenes": [
+      {
+        "say": "Що означають ці цифри на шині? Розбираємо за тридцять секунд.",
+        "label": "ЧИТАЄМО ШИНУ",
+        "sub": "за 30 секунд",
+        "hl": [],
+        "media": [
+          {
+            "type": "photo",
+            "q": "car tire close up"
+          },
+          {
+            "type": "photo",
+            "q": "tire sidewall"
+          },
+          {
+            "type": "video",
+            "q": "car tire"
+          }
+        ]
+      },
+      {
+        "say": "Двісті п'ять — це ширина шини в міліметрах.",
+        "label": "ШИРИНА",
+        "sub": "205 мм",
+        "hl": [
+          0
+        ],
+        "media": [
+          {
+            "type": "photo",
+            "q": "tire tread"
+          },
+          {
+            "type": "photo",
+            "q": "new tires"
+          },
+          {
+            "type": "video",
+            "q": "tire"
+          }
+        ]
+      },
+      {
+        "say": "П'ятдесят п'ять — висота боковини: п'ятдесят п'ять відсотків від ширини. Це приблизно сто тринадцять міліметрів.",
+        "label": "ВИСОТА БОКОВИНИ",
+        "sub": "55 % від ширини ≈ 113 мм",
+        "hl": [
+          2
+        ],
+        "media": [
+          {
+            "type": "photo",
+            "q": "car tire"
+          },
+          {
+            "type": "photo",
+            "q": "tyre"
+          },
+          {
+            "type": "video",
+            "q": "car wheel"
+          }
+        ]
+      },
+      {
+        "say": "Ер — радіальна конструкція. А шістнадцять — діаметр диска в дюймах.",
+        "label": "R = РАДІАЛЬНА",
+        "sub": "16 — диск у дюймах",
+        "hl": [
+          4,
+          5
+        ],
+        "media": [
+          {
+            "type": "photo",
+            "q": "alloy wheel"
+          },
+          {
+            "type": "photo",
+            "q": "car rim"
+          },
+          {
+            "type": "video",
+            "q": "car wheel"
+          }
+        ]
+      },
+      {
+        "say": "Дев'яносто один — індекс навантаження: до шестисот п'ятнадцяти кілограмів на одну шину.",
+        "label": "НАВАНТАЖЕННЯ",
+        "sub": "до 615 кг на шину",
+        "hl": [
+          7
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "suv driving road"
+          },
+          {
+            "type": "photo",
+            "q": "suv road"
+          },
+          {
+            "type": "video",
+            "q": "car driving road"
+          }
+        ]
+      },
+      {
+        "say": "Ве — індекс швидкості: до двохсот сорока кілометрів на годину.",
+        "label": "ШВИДКІСТЬ",
+        "sub": "до 240 км/год",
+        "hl": [
+          8
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "highway driving"
+          },
+          {
+            "type": "photo",
+            "q": "highway car"
+          },
+          {
+            "type": "video",
+            "q": "car highway"
+          }
+        ]
+      },
+      {
+        "say": "Не знаєте, яку шину взяти? Питайте Джі Ті Тайрс.",
+        "label": "GT TIRES",
+        "sub": "підбір і шиномонтаж",
+        "hl": [],
+        "end": true,
+        "media": [
+          {
+            "type": "photo",
+            "q": "tire change"
+          },
+          {
+            "type": "photo",
+            "q": "mechanic tire"
+          },
+          {
+            "type": "video",
+            "q": "car service"
+          }
+        ]
+      }
+    ]
+  }
+]

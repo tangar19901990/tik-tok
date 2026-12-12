@@ -29,17 +29,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
 
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt pillow
 
-      - name: Research current AI and technology news
-        run: python scripts/research_trends.py
-
-      - name: Generate video
+      # Branch gt-tires-videos: GT TIRES video from config/gt_tires/videos.json
+      - name: Generate GT TIRES video
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          MUSIC_VOLUME: "0.14"
-        run: python scripts/generate_video.py
+          GT_VIDEO: "01-marking"
+        run: python scripts/gt_tires_video.py
 
       - name: Send to Telegram
         if: github.event_name != 'pull_request'
@@ -55,5 +52,6 @@ jobs:
           path: |
             output/*.mp4
             output/*.json
+            output/*.jpg
           if-no-files-found: error
           retention-days: 7
