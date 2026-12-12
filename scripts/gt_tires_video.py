@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
 TEMP = ROOT / "temp" / "gt"
 W, H, FPS = 1080, 1920, 30
-GAP = 0.25          # pause after each scene, seconds
-END_HOLD = 1.2      # extra hold on the last scene
+GAP = 0.15          # pause after each scene, seconds
+END_HOLD = 1.0      # extra hold on the last scene
 FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_R = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 RED = (225, 31, 38)
@@ -109,7 +109,7 @@ def tts(text, voice, target):
     events = []
 
     async def go():
-        com = edge_tts.Communicate(text, voice, rate="+10%", boundary="WordBoundary")
+        com = edge_tts.Communicate(text, voice, rate="+12%", boundary="WordBoundary")
         with open(target, "wb") as f:
             async for chunk in com.stream():
                 if chunk["type"] == "audio":
@@ -221,36 +221,35 @@ def center_text(d, y, text, f, fill):
     d.text(((W - w) / 2, y), text, font=f, fill=fill)
 
 
-def overlay(scene, marking, idx, total, target):
+def overlay(scene, marking, idx, total, base_png, panel_png):
+    """base: gradients, brand, marking strip, progress. panel: label (animated in)."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    # dark gradients top and bottom for readability
     grad = Image.new("L", (1, H))
     for y in range(H):
         a = 0
         if y < 760:
             a = int(205 * (1 - y / 760) ** 1.2)
         elif y > 1250:
-            a = int(215 * ((y - 1250) / (H - 1250)) ** 1.1)
+            a = int(225 * ((y - 1250) / (H - 1250)) ** 1.1)
         grad.putpixel((0, y), a)
     shade = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     shade.putalpha(grad.resize((W, H)))
     img = Image.alpha_composite(img, shade)
     d = ImageDraw.Draw(img)
-
-    # brand line
     d.rectangle([60, 92, 74, 136], fill=RED)
     d.text((92, 88), "GT TIRES", font=font(40), fill=WHITE)
     d.text((310, 99), "АВТОМОБІЛІ ПРОСТИМИ СЛОВАМИ", font=font(24, False), fill=(220, 220, 220))
 
+    panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    p = ImageDraw.Draw(panel)
     if scene.get("end"):
-        d.rectangle([0, 470, W, 900], fill=(14, 14, 14, 200))
-        center_text(d, 560, "GT TIRES", font(150), WHITE)
-        d.rectangle([340, 740, 740, 752], fill=RED)
-        center_text(d, 790, scene["sub"].upper(), font(52), WHITE)
+        p.rectangle([0, 470, W, 900], fill=(14, 14, 14, 205))
+        center_text(p, 560, "GT TIRES", font(150), WHITE)
+        p.rectangle([340, 740, 740, 752], fill=RED)
+        center_text(p, 790, scene["sub"].upper(), font(52), WHITE)
     else:
-        # marking strip
         f = font(96)
-        widths = [d.textlength(p, font=f) for p in marking]
+        widths = [d.textlength(t, font=f) for t in marking]
         total_w = sum(widths)
         x = (W - total_w) / 2
         y = 230
@@ -262,50 +261,85 @@ def overlay(scene, marking, idx, total, target):
             col = WHITE if (not scene["hl"] or i in scene["hl"]) else (150, 150, 150)
             d.text((x, y), part, font=f, fill=col)
             x += pw
-        # label + sub on a dark panel
         lf = font(78)
-        while d.textlength(scene["label"], font=lf) > W - 160:
+        while p.textlength(scene["label"], font=lf) > W - 160:
             lf = font(lf.size - 4)
         sf = font(54, False)
-        pw = max(d.textlength(scene["label"], font=lf), d.textlength(scene["sub"], font=sf)) + 90
-        d.rounded_rectangle([(W - pw) / 2, 405, (W + pw) / 2, 625], radius=22, fill=(14, 14, 14, 190))
-        d.rectangle([(W - pw) / 2, 405, (W - pw) / 2 + 10, 625], fill=RED)
-        center_text(d, 430, scene["label"], lf, WHITE)
-        center_text(d, 535, scene["sub"], font(54, False), (235, 235, 235))
+        pw = max(p.textlength(scene["label"], font=lf), p.textlength(scene["sub"], font=sf)) + 90
+        p.rounded_rectangle([(W - pw) / 2, 405, (W + pw) / 2, 625], radius=22, fill=(14, 14, 14, 200))
+        p.rectangle([(W - pw) / 2, 405, (W - pw) / 2 + 10, 625], fill=RED)
+        center_text(p, 430, scene["label"], lf, WHITE)
+        center_text(p, 535, scene["sub"], sf, (235, 235, 235))
 
-    # progress bar
     d.rectangle([60, 1846, W - 60, 1852], fill=(255, 255, 255, 70))
     d.rectangle([60, 1846, 60 + int((W - 120) * (idx + 1) / total), 1852], fill=RED)
-    img.save(target)
+    img.save(base_png)
+    panel.save(panel_png)
 
 
 # ---------- scene video ----------
 
-def scene_clip(media, ovl, seconds, idx, target):
+def scene_clip(media, base_png, panel_png, seconds, idx, target):
     frames = max(1, round(seconds * FPS))
-    zin = idx % 2 == 0
+    # punch-in at the cut, then a slow push
+    slow = 0.06 / frames
+    z = f"min(1.0+0.16*exp(-on/5)+{slow:.6f}*on,1.3)"
+    zp = (f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+          f":d=1:s={W}x{H}:fps={FPS}")
     if media is None:
         src = ["-f", "lavfi", "-i", f"color=c=0x0E0E0E:s={W}x{H}:r={FPS}"]
         base = "[0:v]format=rgba"
     elif media["kind"] == "photo":
-        step = 0.12 / frames
-        z = f"min(1+{step:.6f}*on,1.12)" if zin else f"max(1.12-{step:.6f}*on,1.0)"
-        src = ["-loop", "1", "-i", media["path"]]
+        src = ["-loop", "1", "-framerate", str(FPS), "-i", media["path"]]
         base = (f"[0:v]scale={W*2}:{H*2}:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop={W*2}:{H*2},zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d=1:s={W}x{H}:fps={FPS},format=rgba")
+                f"crop={W*2}:{H*2},{zp},format=rgba")
     else:
         src = ["-stream_loop", "-1", "-i", media["path"]]
-        base = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop={W}:{H},fps={FPS},format=rgba")
-    fades = ""
-    if idx == 0:
-        fades = ",fade=t=in:st=0:d=0.3"
-    vf = (f"{base},eq=contrast=1.06:saturation=1.08[b];[b][1:v]overlay=0:0{fades},format=yuv420p")
-    run(["ffmpeg", "-y", "-loglevel", "error", *src, "-i", str(ovl),
+        base = (f"[0:v]fps={FPS},scale={int(W*1.5)}:{int(H*1.5)}:force_original_aspect_ratio=increase"
+                f":flags=lanczos,crop={int(W*1.5)}:{int(H*1.5)},{zp},format=rgba")
+    cut = "fade=t=in:st=0:d=0.3" if idx == 0 else "fade=t=in:st=0:d=0.14:color=white"
+    vf = (f"{base},eq=contrast=1.08:saturation=1.12[b];"
+          "[1:v]format=rgba[o];[b][o]overlay=0:0[bo];"
+          "[2:v]format=rgba,fade=t=in:st=0.08:d=0.25:alpha=1[p];"
+          "[bo][p]overlay=x=0:y='if(lt(t,0.35),70*(1-t/0.35),0)'"
+          f",{cut},format=yuv420p")
+    run(["ffmpeg", "-y", "-loglevel", "error", *src,
+         "-loop", "1", "-framerate", str(FPS), "-i", str(base_png),
+         "-loop", "1", "-framerate", str(FPS), "-i", str(panel_png),
          "-filter_complex", vf, "-frames:v", str(frames), "-an",
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
          str(target)])
+
+
+# ---------- sound ----------
+
+def make_beat(seconds, target, bpm=100):
+    """Quiet kick + hat groove over the ambient pad. No external files."""
+    beat = 60.0 / bpm
+    kick = TEMP / "kick.wav"
+    hat = TEMP / "hat.wav"
+    pad = TEMP / "pad.wav"
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         f"aevalsrc='0.9*sin(2*PI*(45+95*exp(-28*mod(t,{beat})))*mod(t,{beat}))"
+         f"*exp(-9*mod(t,{beat}))':s=44100:d={seconds:.2f}", "-ac", "2", str(kick)])
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         f"aevalsrc='(random(0)*2-1)*exp(-80*mod(t+{beat/2},{beat}))':s=44100:d={seconds:.2f}",
+         "-af", "highpass=f=6500,volume=0.5", "-ac", "2", str(hat)])
+    make_music(seconds, pad)
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(kick), "-i", str(hat), "-i", str(pad),
+         "-filter_complex",
+         "[0:a]volume=0.55[k];[1:a]volume=0.35[h];[2:a]volume=0.9[p];"
+         f"[k][h][p]amix=inputs=3:normalize=0,afade=t=in:d=0.6,"
+         f"afade=t=out:st={max(0, seconds-1.5):.2f}:d=1.5",
+         "-ar", "44100", str(target)])
+
+
+def make_whoosh(target):
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         "anoisesrc=color=pink:d=0.45:a=0.6", "-af",
+         "highpass=f=500,lowpass=f=5000,afade=t=in:d=0.25:curve=exp,"
+         "afade=t=out:st=0.25:d=0.2,volume=0.5",
+         "-ac", "2", "-ar", "44100", str(target)])
 
 
 # ---------- main ----------
@@ -354,6 +388,7 @@ def build(video):
     text = ass.read_text(encoding="utf-8")
     for token, final in SHOWN_FINAL.items():
         text = text.replace(token, final)
+    text = text.replace("DejaVu Sans,74", "DejaVu Sans,86").replace("\\fscx112\\fscy112", "\\fscx120\\fscy120")
     ass.write_text(text.replace(
         ",2,40,40,330,1", ",2,50,50,250,1").replace(
         "&H80000000,-1", "&HA0000000,-1"), encoding="utf-8")
@@ -362,10 +397,10 @@ def build(video):
     used, sources, clips = set(), [], []
     for i, s in enumerate(scenes):
         media = pick_media(s, i, key, used)
-        ovl = TEMP / f"ovl-{i}.png"
-        overlay(s, video["marking"], i, n, ovl)
+        base_png, panel_png = TEMP / f"base-{i}.png", TEMP / f"panel-{i}.png"
+        overlay(s, video["marking"], i, n, base_png, panel_png)
         clip = TEMP / f"scene-{i}.mp4"
-        scene_clip(media, ovl, durs[i], i, clip)
+        scene_clip(media, base_png, panel_png, durs[i], i, clip)
         clips.append(clip)
         sources.append({k: media[k] for k in ("kind", "page_url", "author", "license", "query", "tags")}
                        if media else {"kind": "none"})
@@ -375,15 +410,33 @@ def build(video):
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(vlist),
          "-c", "copy", str(silent)])
 
-    # 4) music + mix + burn captions
+    # 4) beat + whoosh at cuts + ducking under voice + burn captions
     music = TEMP / "music.wav"
-    make_music(total, music)
+    make_beat(total, music)
+    whoosh = TEMP / "whoosh.wav"
+    make_whoosh(whoosh)
+    cuts, t = [], 0.0
+    for dsec in durs[:-1]:
+        t += dsec
+        cuts.append(t)
     out = OUTPUT / f"tiktok-gt-tires-{video['id']}.mp4"
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(silent), "-i", str(voice), "-i", str(music),
-         "-filter_complex",
-         f"[0:v]ass='{ff_path(ass)}',fade=t=out:st={total-0.5:.2f}:d=0.5[v];"
-         "[2:a]volume=0.10[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",
-         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+    inputs = ["-i", str(silent), "-i", str(voice), "-i", str(music)]
+    for _ in cuts:
+        inputs += ["-i", str(whoosh)]
+    fc = [f"[0:v]ass='{ff_path(ass)}',fade=t=out:st={total-0.5:.2f}:d=0.5[v]",
+          "[1:a]asplit=2[vo][sc]",
+          "[2:a]volume=0.32[mus]",
+          "[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]"]
+    wl = []
+    for k, c in enumerate(cuts):
+        ms = max(0, int((c - 0.22) * 1000))
+        fc.append(f"[{3+k}:a]adelay={ms}|{ms}[w{k}]")
+        wl.append(f"[w{k}]")
+    fc.append(f"[vo][duck]{''.join(wl)}amix=inputs={2+len(wl)}:duration=first:normalize=0,"
+              "alimiter=limit=0.95[a]")
+    run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(fc),
+         "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
+         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
          str(out)])
 
