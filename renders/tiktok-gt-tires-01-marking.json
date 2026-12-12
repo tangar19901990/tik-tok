@@ -1,0 +1,69 @@
+{
+  "title": "Що означає 205/55 R16 91V на шині",
+  "script": "Що означають ці цифри на шині? Розбираємо за тридцять секунд. Двісті п'ять — це ширина шини в міліметрах. П'ятдесят п'ять — висота боковини: п'ятдесят п'ять відсотків від ширини. Це приблизно сто тринадцять міліметрів. Ер — радіальна конструкція. А шістнадцять — діаметр диска в дюймах. Дев'яносто один — індекс навантаження: до шестисот п'ятнадцяти кілограмів на одну шину. Ве — індекс швидкості: до двохсот сорока кілометрів на годину. Не знаєте, яку шину взяти? Питайте Джі Ті Тайрс.",
+  "voice": "uk-UA-OstapNeural",
+  "duration": 41.4,
+  "visual_sources": [
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/winter-tires-tire-car-tire-profile-3198543/",
+      "author": "manfredrichter",
+      "license": "Pixabay Content License",
+      "query": "tire close up",
+      "tags": "winter tires, tire, car tire, profile, snow, mud, ice cream, automobile, winter, cold, nature, tyres, rubber, tire profile, wintry, security, vehicle, road conditions, coldsnap, wheel, template, tread depth, grip, close up, icy, frost"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/automobile-car-tire-rubber-cold-92129/",
+      "author": "geralt",
+      "license": "Pixabay Content License",
+      "query": "tire tread",
+      "tags": "automobile, car tire, rubber, cold, duty, profile, tire, snow, liability, winter, winter tires, winter tyres compulsory, nature, accessories"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/tire-tyre-wheel-driving-car-tires-4807271/",
+      "author": "switerdu",
+      "license": "Pixabay Content License",
+      "query": "tire sidewall",
+      "tags": "tire, car wallpapers, tyre, wheel, driving, car, tires, mercedes, gray car"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/wheel-rim-rim-of-wheel-wheel-tire-254714/",
+      "author": "AndyG",
+      "license": "Pixabay Content License",
+      "query": "alloy wheel",
+      "tags": "wheel rim, rim of wheel, wheel, tire, car wallpapers, car, part, automotive, performance, rim, race"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-197898/",
+      "author": "JayShawflybydrones",
+      "license": "Pixabay Content License",
+      "query": "suv driving road",
+      "tags": "desert, off-road, SUV, four-wheel-drive, convoy, vehicle, driving, aerial-view, drone, dirt-road, tire-track, sand, arid-landscape, adventure, travel, expedition, wilderness, plain, horizon, dry-lakebed"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-136461/",
+      "author": "Matthias_Groeneveld",
+      "license": "Pixabay Content License",
+      "query": "highway driving",
+      "tags": "highway, road, car, transportation, vehicle, driving, trees, forest, nature, asphalt, drone"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/tire-automobile-workshop-1749597/",
+      "author": "geraldoswald62",
+      "license": "Pixabay Content License",
+      "query": "tire change",
+      "tags": "tire, automobile, workshop, winter tires, tyres, shut off, vehicles, tire profile, rubber, dare, truck tyres, summer tires, tire service, tire, tire, tire, tire, tire, tyres, tyres, tyres, tyres, tire service"
+    }
+  ],
+  "fact_sources": [
+    "Goodyear: https://www.goodyear.eu/en_gb/consumer/learn/how-to-read-tyre-sidewall.html"
+  ],
+  "video": "tiktok-gt-tires-01-marking.mp4",
+  "editor_note": "GT TIRES, гілка gt-tires-videos. Не опубліковано. Кадри — ілюстрації з Pixabay, не та сама шина."
+}
