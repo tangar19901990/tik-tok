@@ -41,7 +41,10 @@ BLOCK_TAGS = {"toy", "bicycle", "bike", "motorcycle", "tractor", "woman", "girl"
               "man", "people", "child", "baby", "fashion", "model", "swing",
               "playground", "fire", "burning", "accident", "crash", "junk",
               "trash", "waste", "dump", "abandoned", "old", "rusty", "art",
-              "illustration", "cartoon", "drawing", "vector"}
+              "illustration", "cartoon", "drawing", "vector", "vintage", "retro",
+              "classic", "oldtimer", "convertible", "collector", "restoration"}
+TIRE_TAGS = {"tire", "tires", "tyre", "tyres", "tread", "rim", "rims", "wheel",
+             "wheels", "rubber"}
 
 
 SPOKEN_TO_SHOWN = {"Джі Ті Тайрс": "GTTIRES"}   # caption shows GT TIRES
@@ -88,7 +91,7 @@ def tts(text, voice, target):
     events = []
 
     async def go():
-        com = edge_tts.Communicate(text, voice, rate="+6%", boundary="WordBoundary")
+        com = edge_tts.Communicate(text, voice, rate="+10%", boundary="WordBoundary")
         with open(target, "wb") as f:
             async for chunk in com.stream():
                 if chunk["type"] == "audio":
@@ -106,7 +109,7 @@ def _tags_ok(tags):
     return bool(words & CAR_TAGS) and not (words & BLOCK_TAGS)
 
 
-def pixabay(kind, query, key):
+def pixabay(kind, query, key, need=None):
     if not key:
         return []
     base = "https://pixabay.com/api/" + ("videos/" if kind == "video" else "")
@@ -123,6 +126,10 @@ def pixabay(kind, query, key):
     for h in hits:
         tags = h.get("tags", "")
         if not _tags_ok(tags):
+            continue
+        words = set(re.findall(r"[a-z]+", tags.lower()))
+        score = len(words & need) if need else 1
+        if score == 0:
             continue
         if kind == "photo":
             url, w, hh = h.get("largeImageURL"), h.get("imageWidth", 0), h.get("imageHeight", 0)
@@ -143,9 +150,9 @@ def pixabay(kind, query, key):
             continue
         out.append({"kind": kind, "url": url, "page_url": h.get("pageURL", ""),
                     "tags": tags, "author": h.get("user", ""), "vertical": hh > w,
-                    "license": "Pixabay Content License"})
-    # vertical first, otherwise keep Pixabay's popularity order
-    return [c for c in out if c["vertical"]] + [c for c in out if not c["vertical"]]
+                    "license": "Pixabay Content License", "score": score})
+    # most relevant first, then vertical, then Pixabay's popularity order
+    return sorted(out, key=lambda c: (-min(c["score"], 3), not c["vertical"]))
 
 
 def download(url, target):
@@ -160,7 +167,8 @@ def download(url, target):
 def pick_media(scene, idx, key, used):
     for m in scene["media"]:
         try:
-            cands = pixabay(m["type"], m["q"], key)
+            need = TIRE_TAGS if m.get("tire") else None
+            cands = pixabay(m["type"], m["q"], key, need)
         except Exception as exc:
             print(f"Pixabay {m['type']} '{m['q']}' failed: {type(exc).__name__}")
             continue

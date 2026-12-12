@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write  # branch gt-tires-videos only: saves the render into renders/
 
 concurrency:
   group: create-video-${{ github.ref }}
@@ -55,3 +55,15 @@ jobs:
             output/*.jpg
           if-no-files-found: error
           retention-days: 7
+
+      - name: Save render to this branch (renders/)
+        if: github.ref == 'refs/heads/gt-tires-videos'
+        run: |
+          mkdir -p renders
+          rm -f renders/*
+          cp output/*.mp4 output/*.json output/*.jpg renders/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add renders
+          git commit -m "Render GT TIRES video (run ${{ github.run_number }})"
+          git push
