@@ -17,7 +17,7 @@ concurrency:
 jobs:
   create-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,11 +31,30 @@ jobs:
 
       - run: pip install -r requirements.txt pillow
 
+      # Open-source Ukrainian TTS (MIT): robinhad/ukrainian-tts and egorsmkv/tts_uk,
+      # each in its own venv; faster-whisper scores which voice reads clearest.
+      - name: Install open-source Ukrainian TTS
+        if: github.ref == 'refs/heads/gt-tires-videos'
+        run: |
+          sudo apt-get install -y libsndfile1
+          python -m venv /tmp/venv-ukrtts
+          /tmp/venv-ukrtts/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          /tmp/venv-ukrtts/bin/pip install -q ukrainian-tts soundfile || echo "ukrainian-tts install failed"
+          python -m venv /tmp/venv-ttsuk
+          /tmp/venv-ttsuk/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          /tmp/venv-ttsuk/bin/pip install -q tts-uk soundfile || echo "tts_uk install failed"
+          pip install -q faster-whisper
+
+      - name: Compare voices
+        if: github.ref == 'refs/heads/gt-tires-videos'
+        run: python scripts/tts_compare.py
+
       # Branch gt-tires-videos: GT TIRES video from config/gt_tires/videos.json
       - name: Generate GT TIRES video
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           GT_VIDEO: "05-three-things"
+          GT_TTS: "auto"
         run: python scripts/gt_tires_video.py
 
       - name: Send to Telegram
@@ -62,6 +81,7 @@ jobs:
           mkdir -p renders
           rm -f renders/*
           cp output/*.mp4 output/*.json output/*.jpg renders/
+          cp output/*.mp3 renders/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add renders

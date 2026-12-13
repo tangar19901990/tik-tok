@@ -120,6 +120,65 @@ def tts(text, voice, target, rate="+12%"):
     return events
 
 
+def open_tts_choice(video):
+    """Engine/voice for the open-source path: explicit "engine:voice" in the
+    config, or the winner of scripts/tts_compare.py (output/tts-compare.json)."""
+    want = os.environ.get("GT_TTS", "").strip() or video.get("tts", "edge")
+    if want == "auto":
+        f = OUTPUT / "tts-compare.json"
+        if not f.exists():
+            raise SystemExit("tts=auto but output/tts-compare.json is missing")
+        c = json.loads(f.read_text(encoding="utf-8"))["choice"]
+        return c["engine"], c["voice"]
+    if want == "edge":
+        return None
+    engine, voice = want.split(":", 1)
+    return engine, voice
+
+
+def open_tts_batch(engine, voice, texts):
+    """Synthesize all scene texts in one go (model loads once). Returns wav paths,
+    each trimmed of leading/trailing silence."""
+    venv = {"ukrainian-tts": os.environ.get("VENV_UKRTTS", "/tmp/venv-ukrtts"),
+            "tts_uk": os.environ.get("VENV_TTSUK", "/tmp/venv-ttsuk")}[engine]
+    raw = [TEMP / f"ostts-{i}.wav" for i in range(len(texts))]
+    jobs = TEMP / "ostts-jobs.json"
+    jobs.write_text(json.dumps([{"text": t, "out": str(r)} for t, r in zip(texts, raw)],
+                               ensure_ascii=False), encoding="utf-8")
+    run([str(Path(venv) / "bin" / "python"), str(ROOT / "scripts" / "tts_render.py"),
+         engine, voice, str(jobs)])
+    clean = []
+    for i, r in enumerate(raw):
+        c = TEMP / f"voice-{i}.mp3"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(r), "-af",
+             "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,"
+             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,"
+             "afade=t=in:d=0.01", "-ar", "44100", "-b:a", "192k", str(c)])
+        clean.append(c)
+    return clean
+
+
+def estimate_events(text, seconds):
+    """Word timings for captions when the engine gives none: spread the phrase
+    over its audio by vowel count (≈ syllables), short pause after punctuation."""
+    words = [w for w in text.split() if re.sub(r"[^\w'’]", "", w)]
+    weights = []
+    for w in words:
+        v = len(re.findall(r"[аеєиіїоуюяАЕЄИІЇОУЮЯ]", w)) or 1
+        weights.append(v + (0.6 if re.search(r"[,.!?:;—]$", w) else 0))
+    total = sum(weights) or 1
+    t, ev = 0.03, []
+    span_all = max(0.2, seconds - 0.06)
+    for w, k in zip(words, weights):
+        span = span_all * k / total
+        clean = w.strip(".,?!:;—–-«»\"")
+        if clean:
+            ev.append({"type": "WordBoundary", "offset": int(t * captions.TICKS),
+                       "duration": int(span * 0.85 * captions.TICKS), "text": clean})
+        t += span
+    return ev
+
+
 # ---------- media search ----------
 
 BLOCK_TAGS |= {"person", "persons", "war", "conflict", "combat", "military", "army",
@@ -423,9 +482,9 @@ def make_drive_beat(seconds, target, bpm=112):
     d = f"{seconds:.2f}"
     parts = {
         "kick": (f"aevalsrc='0.95*sin(2*PI*(48+110*exp(-30*mod(t,{b})))*mod(t,{b}))"
-                 f"*exp(-8*mod(t,{b}))':s=44100:d={d}", "volume=0.6"),
+                 f"*exp(-8*mod(t,{b}))':s=44100:d={d}", "volume=0.38"),
         "clap": (f"aevalsrc='(random(0)*2-1)*exp(-28*mod(t+{b},{2*b}))':s=44100:d={d}",
-                 "bandpass=f=1600:width_type=o:w=1.4,volume=0.55"),
+                 "bandpass=f=1600:width_type=o:w=1.4,volume=0.3"),
         "hat": (f"aevalsrc='(random(1)*2-1)*(0.55+0.45*lt(mod(t+{b/2},{b}),{b/2}))"
                 f"*exp(-95*mod(t,{b/2}))':s=44100:d={d}",
                 "highpass=f=7000,volume=0.38"),
@@ -448,9 +507,9 @@ def make_drive_beat(seconds, target, bpm=112):
         ins += ["-i", str(f)]
     labels = "".join(f"[{i}:a]" for i in range(len(files)))
     run(["ffmpeg", "-y", "-loglevel", "error", *ins, "-filter_complex",
-         f"[{len(files)-1}:a]volume=0.35[pd];"
+         f"[{len(files)-1}:a]volume=0.8[pd];"
          + "".join(f"[{i}:a]" for i in range(len(files) - 1)) + "[pd]"
-         f"amix=inputs={len(files)}:normalize=0,acompressor=threshold=0.25:ratio=3:attack=5:release=120,"
+         f"amix=inputs={len(files)}:normalize=0,acompressor=threshold=0.25:ratio=2:attack=30:release=400,"
          f"afade=t=out:st={max(0, seconds-1.5):.2f}:d=1.5",
          "-ar", "44100", str(target)])
 
@@ -459,7 +518,7 @@ def make_pop(target):
     """Short bright blip for a panel landing on screen."""
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
          "aevalsrc='sin(2*PI*(1400-700*t/0.09)*t)*exp(-40*t)':s=44100:d=0.12",
-         "-af", "volume=0.35", "-ac", "2", str(target)])
+         "-af", "volume=0.18", "-ac", "2", str(target)])
 
 
 def make_impact(target):
@@ -488,9 +547,18 @@ def build(video):
 
     # 1) voice per scene, shift word timings onto one timeline
     all_events, audio_parts, durs, cursor = [], [], [], 0.0
+    choice = open_tts_choice(video)
+    if choice:
+        print(f"voice engine: {choice[0]} / {choice[1]}")
+        pre = open_tts_batch(choice[0], choice[1], [s["say"] for s in scenes])
+        video = dict(video, voice=f"{choice[0]}:{choice[1]}")
     for i, s in enumerate(scenes):
         mp3 = TEMP / f"voice-{i}.mp3"
-        events = tts(s["say"], video["voice"], mp3, video.get("rate", "+12%"))
+        if choice:
+            mp3 = pre[i]
+            events = estimate_events(s["say"], duration_of(mp3))
+        else:
+            events = tts(s["say"], video["voice"], mp3, video.get("rate", "+12%"))
         speech = duration_of(mp3)
         seg = speech + GAP + (END_HOLD if i == n - 1 else 0)
         wav = TEMP / f"voice-{i}.wav"
@@ -510,9 +578,9 @@ def build(video):
     lst = TEMP / "voice.txt"
     lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts), encoding="utf-8")
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
-         "-af", ("highpass=f=90,acompressor=threshold=0.12:ratio=3:attack=5:release=90,"
-                 "equalizer=f=3200:t=q:w=1.2:g=3,equalizer=f=200:t=q:w=1:g=-2,"
-                 "loudnorm=I=-15:TP=-1.5:LRA=7") if video.get("lively")
+         "-af", ("highpass=f=80,acompressor=threshold=0.2:ratio=2:attack=20:release=400,"
+                 "equalizer=f=3000:t=q:w=1.5:g=2,"
+                 "loudnorm=I=-15:TP=-1.5:LRA=9") if video.get("lively")
          else "loudnorm=I=-15:TP=-1.5:LRA=9", "-ar", "44100", str(voice)])
 
     # 2) captions in brand red, above the bottom bar
@@ -587,8 +655,10 @@ def build(video):
         inputs += ["-i", str(f)]
     fc = [f"[0:v]ass='{ff_path(ass)}',fade=t=out:st={total-0.5:.2f}:d=0.5[v]",
           "[1:a]asplit=2[vo][sc]",
-          f"[2:a]volume={0.42 if lively else 0.32}[mus]",
-          "[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]"]
+          f"[2:a]volume={0.26 if lively else 0.32}[mus]",
+          ("[mus][sc]sidechaincompress=threshold=0.08:ratio=2:attack=150:release=1200[duck]"
+           if lively else
+           "[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]")]
     wl = []
     for k, c in enumerate(cuts):
         ms = max(0, int((c - 0.22) * 1000))
