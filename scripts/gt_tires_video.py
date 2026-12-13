@@ -47,7 +47,7 @@ TIRE_TAGS = {"tire", "tires", "tyre", "tyres", "tread", "rim", "rims", "wheel",
              "wheels", "rubber"}
 
 
-SPOKEN_TO_SHOWN = {"Джі Ті Тайрс": "GTTIRES", "Ер": "R", "Ве": "V"}  # spoken -> shown
+SPOKEN_TO_SHOWN = {"Джі Ті Тайрс": "GTTIRES", "Ді О Ті": "DOT", "Ер": "R", "Ве": "V"}  # spoken -> shown
 SHOWN_FINAL = {"GTTIRES": "GT TIRES"}
 
 
@@ -104,12 +104,12 @@ def duration_of(path):
 
 # ---------- voice ----------
 
-def tts(text, voice, target):
+def tts(text, voice, target, rate="+12%"):
     import edge_tts
     events = []
 
     async def go():
-        com = edge_tts.Communicate(text, voice, rate="+12%", boundary="WordBoundary")
+        com = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
         with open(target, "wb") as f:
             async for chunk in com.stream():
                 if chunk["type"] == "audio":
@@ -182,7 +182,7 @@ def download(url, target):
     target.write_bytes(data)
 
 
-def pick_media(scene, idx, key, used):
+def pick_media(scene, idx, key, used, shot=0):
     for m in scene["media"]:
         try:
             need = TIRE_TAGS if m.get("tire") else None
@@ -194,7 +194,7 @@ def pick_media(scene, idx, key, used):
             if c["page_url"] in used:
                 continue
             ext = ".jpg" if c["kind"] == "photo" else ".mp4"
-            path = TEMP / f"src-{idx}{ext}"
+            path = TEMP / f"src-{idx}-{shot}{ext}"
             try:
                 download(c["url"], path)
                 if c["kind"] == "video" and duration_of(path) < 3:
@@ -214,6 +214,20 @@ def pick_media(scene, idx, key, used):
 
 def font(size, bold=True):
     return ImageFont.truetype(FONT_B if bold else FONT_R, size)
+
+
+def wrap(d, text, f, maxw):
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        test = (cur + " " + w).strip()
+        if cur and d.textlength(test, font=f) > maxw:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = test
+    if cur:
+        lines.append(cur)
+    return lines
 
 
 def center_text(d, y, text, f, fill):
@@ -242,34 +256,64 @@ def overlay(scene, marking, idx, total, base_png, panel_png):
 
     panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     p = ImageDraw.Draw(panel)
-    if scene.get("end"):
+    if scene.get("end") and scene.get("question"):
+        lines = wrap(p, scene["question"], font(76), W - 160)
+        top = 430
+        h = 70 + 92 * len(lines) + 150
+        p.rectangle([0, top, W, top + h], fill=(14, 14, 14, 215))
+        p.rectangle([0, top, 14, top + h], fill=RED)
+        y = top + 45
+        for ln in lines:
+            center_text(p, y, ln, font(76), WHITE)
+            y += 92
+        cta = scene.get("cta", "").upper()
+        cf = font(46)
+        cw = p.textlength(cta, font=cf) + 70
+        p.rounded_rectangle([(W - cw) / 2, y + 25, (W + cw) / 2, y + 105], radius=40, fill=RED)
+        center_text(p, y + 38, cta, cf, WHITE)
+    elif scene.get("end"):
         p.rectangle([0, 470, W, 900], fill=(14, 14, 14, 205))
         center_text(p, 560, "GT TIRES", font(150), WHITE)
         p.rectangle([340, 740, 740, 752], fill=RED)
         center_text(p, 790, scene["sub"].upper(), font(52), WHITE)
     else:
-        f = font(96)
-        widths = [d.textlength(t, font=f) for t in marking]
-        total_w = sum(widths)
-        x = (W - total_w) / 2
-        y = 230
-        d.rounded_rectangle([x - 36, y - 22, x + total_w + 36, y + 128], radius=22,
-                            fill=(14, 14, 14, 215), outline=(255, 255, 255, 90), width=3)
-        for i, (part, pw) in enumerate(zip(marking, widths)):
-            if i in scene["hl"] and part.strip():
-                d.rounded_rectangle([x - 6, y - 8, x + pw + 6, y + 114], radius=14, fill=RED)
-            col = WHITE if (not scene["hl"] or i in scene["hl"]) else (150, 150, 150)
-            d.text((x, y), part, font=f, fill=col)
-            x += pw
-        lf = font(78)
+        top = 405
+        if marking:
+            f = font(96)
+            while sum(d.textlength(t, font=f) for t in marking) > W - 200:
+                f = font(f.size - 4)
+            widths = [d.textlength(t, font=f) for t in marking]
+            total_w = sum(widths)
+            x = (W - total_w) / 2
+            y = 230
+            d.rounded_rectangle([x - 36, y - 22, x + total_w + 36, y + 128], radius=22,
+                                fill=(14, 14, 14, 215), outline=(255, 255, 255, 90), width=3)
+            for i, (part, pw) in enumerate(zip(marking, widths)):
+                if i in scene["hl"] and part.strip():
+                    d.rounded_rectangle([x - 6, y - 8, x + pw + 6, y + 114], radius=14, fill=RED)
+                col = WHITE if (not scene["hl"] or i in scene["hl"]) else (150, 150, 150)
+                d.text((x, y), part, font=f, fill=col)
+                x += pw
+        else:
+            top = 250
+        big = not marking
+        lf = font(104 if big else 78)
         while p.textlength(scene["label"], font=lf) > W - 160:
             lf = font(lf.size - 4)
-        sf = font(54, False)
-        pw = max(p.textlength(scene["label"], font=lf), p.textlength(scene["sub"], font=sf)) + 90
-        p.rounded_rectangle([(W - pw) / 2, 405, (W + pw) / 2, 625], radius=22, fill=(14, 14, 14, 200))
-        p.rectangle([(W - pw) / 2, 405, (W - pw) / 2 + 10, 625], fill=RED)
-        center_text(p, 430, scene["label"], lf, WHITE)
-        center_text(p, 535, scene["sub"], sf, (235, 235, 235))
+        sf = font(50 if big else 54, False)
+        sub_lines = wrap(p, scene["sub"], sf, W - 200)
+        lh = lf.size + 30
+        ph = 40 + lh + 64 * len(sub_lines) + 30
+        pw = max([p.textlength(scene["label"], font=lf)] + [p.textlength(t, font=sf) for t in sub_lines]) + 100
+        fill = (RED[0], RED[1], RED[2], 235) if (big and idx == 0) else (14, 14, 14, 205)
+        p.rounded_rectangle([(W - pw) / 2, top, (W + pw) / 2, top + ph], radius=24, fill=fill)
+        if fill[0] != RED[0]:
+            p.rectangle([(W - pw) / 2, top, (W - pw) / 2 + 12, top + ph], fill=RED)
+        center_text(p, top + 28, scene["label"], lf, WHITE)
+        y = top + 28 + lh
+        for t in sub_lines:
+            center_text(p, y, t, sf, (240, 240, 240))
+            y += 64
 
     d.rectangle([60, 1846, W - 60, 1852], fill=(255, 255, 255, 70))
     d.rectangle([60, 1846, 60 + int((W - 120) * (idx + 1) / total), 1852], fill=RED)
@@ -279,7 +323,7 @@ def overlay(scene, marking, idx, total, base_png, panel_png):
 
 # ---------- scene video ----------
 
-def scene_clip(media, base_png, panel_png, seconds, idx, target):
+def scene_clip(media, base_png, panel_png, seconds, idx, target, first_shot=True):
     frames = max(1, round(seconds * FPS))
     # punch-in at the cut, then a slow push
     slow = 0.06 / frames
@@ -298,12 +342,20 @@ def scene_clip(media, base_png, panel_png, seconds, idx, target):
         src = ["-stream_loop", "-1", "-ss", "1.2", "-i", media["path"]]
         base = (f"[0:v]fps={FPS},scale={int(W*1.5)}:{int(H*1.5)}:force_original_aspect_ratio=increase"
                 f":flags=lanczos,crop={int(W*1.5)}:{int(H*1.5)},{zp},format=rgba")
-    cut = "fade=t=in:st=0:d=0.3" if idx == 0 else "fade=t=in:st=0:d=0.14:color=white"
+    if not first_shot:
+        cut = "null"                      # hard cut inside a scene
+    elif idx == 0:
+        cut = "null"                      # hook: full picture from frame one
+    else:
+        cut = "fade=t=in:st=0:d=0.14:color=white"
+    if first_shot and idx > 0:
+        panel_in = ("[2:v]format=rgba,fade=t=in:st=0.08:d=0.25:alpha=1[p];"
+                    "[bo][p]overlay=x=0:y='if(lt(t,0.35),70*(1-t/0.35),0)'")
+    else:
+        panel_in = "[2:v]format=rgba[p];[bo][p]overlay=0:0"
     vf = (f"{base},eq=contrast=1.08:saturation=1.12[b];"
           "[1:v]format=rgba[o];[b][o]overlay=0:0[bo];"
-          "[2:v]format=rgba,fade=t=in:st=0.08:d=0.25:alpha=1[p];"
-          "[bo][p]overlay=x=0:y='if(lt(t,0.35),70*(1-t/0.35),0)'"
-          f",{cut},format=yuv420p")
+          f"{panel_in},{cut},format=yuv420p")
     run(["ffmpeg", "-y", "-loglevel", "error", *src,
          "-loop", "1", "-framerate", str(FPS), "-i", str(base_png),
          "-loop", "1", "-framerate", str(FPS), "-i", str(panel_png),
@@ -335,6 +387,60 @@ def make_beat(seconds, target, bpm=100):
          "-ar", "44100", str(target)])
 
 
+def make_drive_beat(seconds, target, bpm=112):
+    """Livelier groove: kick on every beat, clap on 2 and 4, 8th hats,
+    off-beat bass that moves every bar, quiet pad underneath."""
+    b = 60.0 / bpm
+    bar = 4 * b
+    d = f"{seconds:.2f}"
+    parts = {
+        "kick": (f"aevalsrc='0.95*sin(2*PI*(48+110*exp(-30*mod(t,{b})))*mod(t,{b}))"
+                 f"*exp(-8*mod(t,{b}))':s=44100:d={d}", "volume=0.6"),
+        "clap": (f"aevalsrc='(random(0)*2-1)*exp(-28*mod(t+{b},{2*b}))':s=44100:d={d}",
+                 "bandpass=f=1600:width_type=o:w=1.4,volume=0.55"),
+        "hat": (f"aevalsrc='(random(1)*2-1)*(0.55+0.45*lt(mod(t+{b/2},{b}),{b/2}))"
+                f"*exp(-95*mod(t,{b/2}))':s=44100:d={d}",
+                "highpass=f=7000,volume=0.38"),
+        "bass": (f"aevalsrc='(0.75*sin(2*PI*F*t)+0.25*sin(4*PI*F*t))*exp(-7*mod(t+{b/2},{b}))'"
+                 .replace("F", f"(55*eq(mod(floor(t/{bar}),4),0)+43.65*eq(mod(floor(t/{bar}),4),1)"
+                               f"+65.41*eq(mod(floor(t/{bar}),4),2)+49*eq(mod(floor(t/{bar}),4),3))")
+                 + f":s=44100:d={d}", "lowpass=f=900,volume=0.5"),
+    }
+    files = []
+    for name, (src, af) in parts.items():
+        f = TEMP / f"{name}.wav"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", src,
+             "-af", af, "-ac", "2", str(f)])
+        files.append(f)
+    pad = TEMP / "pad.wav"
+    make_music(seconds, pad)
+    files.append(pad)
+    ins = []
+    for f in files:
+        ins += ["-i", str(f)]
+    labels = "".join(f"[{i}:a]" for i in range(len(files)))
+    run(["ffmpeg", "-y", "-loglevel", "error", *ins, "-filter_complex",
+         f"[{len(files)-1}:a]volume=0.35[pd];"
+         + "".join(f"[{i}:a]" for i in range(len(files) - 1)) + "[pd]"
+         f"amix=inputs={len(files)}:normalize=0,acompressor=threshold=0.25:ratio=3:attack=5:release=120,"
+         f"afade=t=out:st={max(0, seconds-1.5):.2f}:d=1.5",
+         "-ar", "44100", str(target)])
+
+
+def make_pop(target):
+    """Short bright blip for a panel landing on screen."""
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         "aevalsrc='sin(2*PI*(1400-700*t/0.09)*t)*exp(-40*t)':s=44100:d=0.12",
+         "-af", "volume=0.35", "-ac", "2", str(target)])
+
+
+def make_impact(target):
+    """Low boom + noise burst for the very first frame (hook)."""
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         "aevalsrc='0.9*sin(2*PI*(40+90*exp(-12*t))*t)*exp(-4*t)+0.35*(random(2)*2-1)*exp(-25*t)':s=44100:d=0.9",
+         "-af", "lowpass=f=4000,volume=0.7", "-ac", "2", str(target)])
+
+
 def make_whoosh(target):
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
          "anoisesrc=color=pink:d=0.45:a=0.6", "-af",
@@ -356,7 +462,7 @@ def build(video):
     all_events, audio_parts, durs, cursor = [], [], [], 0.0
     for i, s in enumerate(scenes):
         mp3 = TEMP / f"voice-{i}.mp3"
-        events = tts(s["say"], video["voice"], mp3)
+        events = tts(s["say"], video["voice"], mp3, video.get("rate", "+12%"))
         speech = duration_of(mp3)
         seg = speech + GAP + (END_HOLD if i == n - 1 else 0)
         wav = TEMP / f"voice-{i}.wav"
@@ -376,7 +482,10 @@ def build(video):
     lst = TEMP / "voice.txt"
     lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts), encoding="utf-8")
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
-         "-af", "loudnorm=I=-15:TP=-1.5:LRA=9", "-ar", "44100", str(voice)])
+         "-af", ("highpass=f=90,acompressor=threshold=0.12:ratio=3:attack=5:release=90,"
+                 "equalizer=f=3200:t=q:w=1.2:g=3,equalizer=f=200:t=q:w=1:g=-2,"
+                 "loudnorm=I=-15:TP=-1.5:LRA=7") if video.get("lively")
+         else "loudnorm=I=-15:TP=-1.5:LRA=9", "-ar", "44100", str(voice)])
 
     # 2) captions in brand red, above the bottom bar
     captions.HILITE = "&H00261FE1&"
@@ -396,15 +505,26 @@ def build(video):
 
     # 3) media + overlay + scene clips
     used, sources, clips = set(), [], []
+    shots_per_scene = int(video.get("shots", 1))
     for i, s in enumerate(scenes):
-        media = pick_media(s, i, key, used)
         base_png, panel_png = TEMP / f"base-{i}.png", TEMP / f"panel-{i}.png"
-        overlay(s, video["marking"], i, n, base_png, panel_png)
-        clip = TEMP / f"scene-{i}.mp4"
-        scene_clip(media, base_png, panel_png, durs[i], i, clip)
-        clips.append(clip)
-        sources.append({k: media[k] for k in ("kind", "page_url", "author", "license", "query", "tags")}
-                       if media else {"kind": "none"})
+        overlay(s, s["marking"] if "marking" in s else video.get("marking"), i, n, base_png, panel_png)
+        shots = shots_per_scene if durs[i] >= 2.8 else 1
+        picks = []
+        for k in range(shots):
+            m = pick_media(s, i, key, used, k)
+            if m is None and picks:
+                break
+            picks.append(m)
+        frames_total = round(durs[i] * FPS)
+        lengths = [frames_total // len(picks)] * len(picks)
+        lengths[-1] += frames_total - sum(lengths)
+        for k, (m, fr) in enumerate(zip(picks, lengths)):
+            clip = TEMP / f"scene-{i}-{k}.mp4"
+            scene_clip(m, base_png, panel_png, fr / FPS, i, clip, first_shot=(k == 0))
+            clips.append(clip)
+            sources.append({kk: m[kk] for kk in ("kind", "page_url", "author", "license", "query", "tags")}
+                           if m else {"kind": "none"})
     vlist = TEMP / "video.txt"
     vlist.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips), encoding="utf-8")
     silent = TEMP / "video.mp4"
@@ -413,9 +533,16 @@ def build(video):
 
     # 4) beat + whoosh at cuts + ducking under voice + burn captions
     music = TEMP / "music.wav"
-    make_beat(total, music)
+    lively = bool(video.get("lively"))
+    if lively:
+        make_drive_beat(total, music)
+    else:
+        make_beat(total, music)
     whoosh = TEMP / "whoosh.wav"
     make_whoosh(whoosh)
+    pop, impact = TEMP / "pop.wav", TEMP / "impact.wav"
+    make_pop(pop)
+    make_impact(impact)
     cuts, t = [], 0.0
     for dsec in durs[:-1]:
         t += dsec
@@ -424,15 +551,25 @@ def build(video):
     inputs = ["-i", str(silent), "-i", str(voice), "-i", str(music)]
     for _ in cuts:
         inputs += ["-i", str(whoosh)]
+    extra = []                                  # (file, start seconds)
+    if lively:
+        extra.append((impact, 0.0))
+        extra += [(pop, c + 0.1) for c in cuts]
+    for f, _ in extra:
+        inputs += ["-i", str(f)]
     fc = [f"[0:v]ass='{ff_path(ass)}',fade=t=out:st={total-0.5:.2f}:d=0.5[v]",
           "[1:a]asplit=2[vo][sc]",
-          "[2:a]volume=0.32[mus]",
+          f"[2:a]volume={0.42 if lively else 0.32}[mus]",
           "[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]"]
     wl = []
     for k, c in enumerate(cuts):
         ms = max(0, int((c - 0.22) * 1000))
         fc.append(f"[{3+k}:a]adelay={ms}|{ms}[w{k}]")
         wl.append(f"[w{k}]")
+    for j, (_, st) in enumerate(extra):
+        ms = int(st * 1000)
+        fc.append(f"[{3+len(cuts)+j}:a]adelay={ms}|{ms}[x{j}]")
+        wl.append(f"[x{j}]")
     fc.append(f"[vo][duck]{''.join(wl)}amix=inputs={2+len(wl)}:duration=first:normalize=0,"
               "alimiter=limit=0.95[a]")
     run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(fc),
@@ -463,12 +600,12 @@ def build(video):
 
 def main():
     videos = json.loads((ROOT / "config" / "gt_tires" / "videos.json").read_text(encoding="utf-8"))
-    wanted = os.environ.get("GT_VIDEO", "").strip()
-    for v in videos:
-        if not wanted or v["id"] == wanted:
-            build(v)
-            if not wanted:
-                break
+    wanted = [w.strip() for w in os.environ.get("GT_VIDEO", "").split(",") if w.strip()]
+    if not wanted:
+        wanted = [videos[0]["id"]]
+    by_id = {v["id"]: v for v in videos}
+    for w in wanted:
+        build(by_id[w])
 
 
 if __name__ == "__main__":

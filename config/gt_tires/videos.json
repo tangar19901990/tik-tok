@@ -188,5 +188,597 @@
         ]
       }
     ]
+  },
+  {
+    "id": "02-cold-pressure",
+    "title": "Чому тиск у шинах міряють на холодну",
+    "voice": "uk-UA-OstapNeural",
+    "sources": [
+      "Volvo Cars support, Adjusting tyre pressure: https://volvocars.com/uk/support/car/v90/article/5c5ce1bbd43dd6b7c0a8cc372d3b90d0-07685461d3b8c760c0a8cc3717eb4645-8664b2fa77a7e089c0a8296870d1a409"
+    ],
+    "scenes": [
+      {
+        "say": "Міряєте тиск після поїздки? Тоді цифра вас обманює!",
+        "label": "ЦИФРА БРЕШЕ",
+        "sub": "якщо шина гаряча",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire pressure gauge",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire inflation",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "car tire",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire pressure gauge",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "У русі шина гріється — повітря розширюється, і тиск росте.",
+        "label": "ШИНА ГРІЄТЬСЯ",
+        "sub": "повітря розширюється — тиск росте",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "car wheel driving"
+          },
+          {
+            "type": "video",
+            "q": "wheel spinning road"
+          },
+          {
+            "type": "video",
+            "q": "car driving road"
+          },
+          {
+            "type": "video",
+            "q": "driving car"
+          }
+        ]
+      },
+      {
+        "say": "Тому тиск міряють на холодну: авто має постояти близько трьох годин.",
+        "label": "НА ХОЛОДНУ",
+        "sub": "авто стоїть ~3 години",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "parked car"
+          },
+          {
+            "type": "video",
+            "q": "car parking"
+          },
+          {
+            "type": "video",
+            "q": "parking lot"
+          },
+          {
+            "type": "photo",
+            "q": "parked car"
+          }
+        ]
+      },
+      {
+        "say": "Шина вже тепла після півтора кілометра їзди.",
+        "label": "1,5 КМ",
+        "sub": "і шина вже тепла",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "city driving car"
+          },
+          {
+            "type": "video",
+            "q": "car driving city"
+          },
+          {
+            "type": "video",
+            "q": "car driving road"
+          }
+        ]
+      },
+      {
+        "say": "І ніколи не спускайте повітря з гарячої шини — охолоне, і тиску забракне.",
+        "label": "НЕ СПУСКАЙТЕ",
+        "sub": "повітря з гарячої шини",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire inflation",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire air",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "car tire",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire valve",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Норма тиску зазвичай на стійці водійських дверей або в інструкції.",
+        "label": "ДЕ НОРМА?",
+        "sub": "стійка дверей або інструкція",
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "car door open"
+          },
+          {
+            "type": "video",
+            "q": "car door"
+          },
+          {
+            "type": "video",
+            "q": "car interior"
+          },
+          {
+            "type": "photo",
+            "q": "car door open"
+          }
+        ]
+      },
+      {
+        "say": "А ви коли востаннє перевіряли тиск? Пишіть у коментарях!",
+        "label": "GT TIRES",
+        "sub": "підбір і шиномонтаж",
+        "hl": [],
+        "end": true,
+        "question": "А ВИ КОЛИ ВОСТАННЄ ПЕРЕВІРЯЛИ ТИСК?",
+        "cta": "пишіть у коментарях",
+        "media": [
+          {
+            "type": "video",
+            "q": "tire shop",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "car tire change",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "mechanic car",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire change",
+            "tire": true
+          }
+        ]
+      }
+    ],
+    "lively": true,
+    "shots": 2,
+    "rate": "+14%"
+  },
+  {
+    "id": "05-three-things",
+    "title": "3 речі на шині: дата, навантаження, тиск",
+    "voice": "uk-UA-OstapNeural",
+    "rate": "+14%",
+    "lively": true,
+    "shots": 2,
+    "sources": [
+      "49 CFR 574.5 (US DOT), код дати = тиждень + рік, на одній боковині: https://www.law.cornell.edu/cfr/text/49/574.5",
+      "Pirelli UK, load index 91 = 615 кг, нижчий не ставити: https://pirelli.com/tyres/en-gb/car/driving-and-tyre-tips/how-to-read/tyre-load-index",
+      "Continental UK, load index: вищий можна, нижчий ні; табличка на дверях водія / інструкція: https://www.continental-tyres.co.uk/tyre-knowledge/load-index/",
+      "Volvo UK, Adjusting tyre pressure: міряти на холодну, ~3 год, тепла після ~1,5 км, не спускати з теплої шини, норма на стійці дверей водія"
+    ],
+    "scenes": [
+      {
+        "say": "Три речі на шині, які мало хто перевіряє!",
+        "label": "3 РЕЧІ НА ШИНІ",
+        "sub": "дата · навантаження · тиск",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "new tires",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire shop",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "car tire",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "new tires",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Перша — дата випуску. Знайдіть на боковині Ді О Ті і код після нього.",
+        "label": "1. ДАТА ВИПУСКУ",
+        "sub": "шукайте напис DOT",
+        "marking": [
+          "DOT",
+          " ",
+          "XX",
+          " ",
+          "XXXX",
+          " ",
+          "25",
+          "23"
+        ],
+        "hl": [
+          0
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire close up",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire sidewall",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Останні чотири цифри — тиждень і рік. Двадцять п'ять двадцять три — двадцять п'ятий тиждень двадцять третього року.",
+        "label": "2523",
+        "sub": "25-й тиждень 2023 року",
+        "marking": [
+          "DOT",
+          " ",
+          "XX",
+          " ",
+          "XXXX",
+          " ",
+          "25",
+          "23"
+        ],
+        "hl": [
+          6,
+          7
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "tires",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire rotation",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire close up",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Код дати часто лише на одній боковині, тож огляньте обидві.",
+        "label": "ОГЛЯНЬТЕ ОБИДВІ",
+        "sub": "дата часто лише з одного боку",
+        "marking": [
+          "DOT",
+          " ",
+          "XX",
+          " ",
+          "XXXX",
+          " ",
+          "25",
+          "23"
+        ],
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "car wheel",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "wheel",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "car wheel",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Друга — індекс навантаження. Дев'яносто один — це не швидкість, а вага.",
+        "label": "2. НАВАНТАЖЕННЯ",
+        "sub": "91 — це вага, не швидкість",
+        "marking": [
+          "205",
+          "/",
+          "55",
+          " ",
+          "R",
+          "16",
+          " ",
+          "91",
+          "V"
+        ],
+        "hl": [
+          7
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "truck tire",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire shop",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tires",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Дев'яносто один — до шестисот п'ятнадцяти кілограмів на одну шину.",
+        "label": "91 = 615 КГ",
+        "sub": "максимум на одну шину",
+        "marking": [
+          "205",
+          "/",
+          "55",
+          " ",
+          "R",
+          "16",
+          " ",
+          "91",
+          "V"
+        ],
+        "hl": [
+          7
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "loaded car",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "car trunk",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "car driving road",
+            "tire": false
+          },
+          {
+            "type": "photo",
+            "q": "car trunk luggage",
+            "tire": false
+          }
+        ]
+      },
+      {
+        "say": "Нижчий індекс, ніж вказав виробник авто, ставити не можна.",
+        "label": "НИЖЧИЙ — НІ",
+        "sub": "вищий можна",
+        "marking": [
+          "205",
+          "/",
+          "55",
+          " ",
+          "R",
+          "16",
+          " ",
+          "91",
+          "V"
+        ],
+        "hl": [
+          7
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "mechanic tire",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire change",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire change",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Третя — тиск. Міряйте його на холодну: у русі шина гріється, і тиск росте.",
+        "label": "3. ТИСК НА ХОЛОДНУ",
+        "sub": "гаряча шина — тиск вищий",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "car wheel driving",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "wheel spinning road",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "car driving road",
+            "tire": false
+          },
+          {
+            "type": "photo",
+            "q": "tire pressure gauge",
+            "tire": false
+          }
+        ]
+      },
+      {
+        "say": "Шина тепла вже після півтора кілометра, тож краще, щоб авто постояло близько трьох годин.",
+        "label": "~3 ГОДИНИ",
+        "sub": "шина тепла вже після 1,5 км",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "parked car",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "car parking",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "city driving car",
+            "tire": false
+          },
+          {
+            "type": "photo",
+            "q": "parked car",
+            "tire": false
+          }
+        ]
+      },
+      {
+        "say": "І не спускайте повітря з гарячої шини: охолоне — і тиску забракне.",
+        "label": "НЕ СПУСКАЙТЕ",
+        "sub": "повітря з гарячої шини",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire inflation",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire air",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire valve",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Норму тиску й потрібний індекс шукайте на табличці в прорізі водійських дверей або в інструкції.",
+        "label": "ДЕ НОРМА?",
+        "sub": "двері водія або інструкція",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "car door open",
+            "tire": false
+          },
+          {
+            "type": "video",
+            "q": "car door",
+            "tire": false
+          },
+          {
+            "type": "photo",
+            "q": "car door open",
+            "tire": false
+          }
+        ]
+      },
+      {
+        "say": "А яку з трьох ви не знали? Пишіть у коментарях!",
+        "end": true,
+        "label": "GT TIRES",
+        "sub": "підбір і шиномонтаж",
+        "question": "ЯКУ З ТРЬОХ ВИ НЕ ЗНАЛИ?",
+        "cta": "пишіть у коментарях",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire shop",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "car tire change",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire change",
+            "tire": true
+          }
+        ]
+      }
+    ]
   }
 ]

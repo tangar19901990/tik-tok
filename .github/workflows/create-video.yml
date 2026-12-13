@@ -35,7 +35,7 @@ jobs:
       - name: Generate GT TIRES video
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          GT_VIDEO: "01-marking"
+          GT_VIDEO: "05-three-things"
         run: python scripts/gt_tires_video.py
 
       - name: Send to Telegram
