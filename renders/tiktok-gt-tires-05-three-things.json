@@ -1,0 +1,208 @@
+{
+  "title": "3 речі на шині: дата, навантаження, тиск",
+  "script": "Три речі на шині, які мало хто перевіряє! Перша — дата випуску. Знайдіть на боковині Ді О Ті і код після нього. Останні чотири цифри — тиждень і рік. Двадцять п'ять двадцять три — двадцять п'ятий тиждень двадцять третього року. Код дати часто лише на одній боковині, тож огляньте обидві. Друга — індекс навантаження. Дев'яносто один — це не швидкість, а вага. Дев'яносто один — до шестисот п'ятнадцяти кілограмів на одну шину. Нижчий індекс, ніж вказав виробник авто, ставити не можна. Третя — тиск. Міряйте його на холодну: у русі шина гріється, і тиск росте. Шина тепла вже після півтора кілометра, тож краще, щоб авто постояло близько трьох годин. І не спускайте повітря з гарячої шини: охолоне — і тиску забракне. Норму тиску й потрібний індекс шукайте на табличці в прорізі водійських дверей або в інструкції. А яку з трьох ви не знали? Пишіть у коментарях!",
+  "voice": "uk-UA-OstapNeural",
+  "duration": 67.4,
+  "visual_sources": [
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-197898/",
+      "author": "JayShawflybydrones",
+      "license": "Pixabay Content License",
+      "query": "new tires",
+      "tags": "desert, off-road, SUV, four-wheel-drive, convoy, vehicle, driving, aerial-view, drone, dirt-road, tire-track, sand, arid-landscape, adventure, travel, expedition, wilderness, plain, horizon, dry-lakebed"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-44890/",
+      "author": "LadislavBur",
+      "license": "Pixabay Content License",
+      "query": "new tires",
+      "tags": "construction, construction-site, wheel-loader, heavy-machinery, earthmoving, excavation, digging, gravel, soil, foundation, concrete, building, aerial-view, drone, overhead, bucket, hydraulic, yellow, vehicle, tire-track"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-36656/",
+      "author": "CagnoDiMediaProduction",
+      "license": "Pixabay Content License",
+      "query": "tire close up",
+      "tags": "wheel, alloy wheel, rim, car wheel, automotive, auto part, warehouse, storage, shelving, metal rack, inventory, spare part, vehicle, car, tire shop, stack, industrial, garage, close-up, wheel storage, rim rack"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-51103/",
+      "author": "HRLsuleman",
+      "license": "Pixabay Content License",
+      "query": "tire close up",
+      "tags": "construction, machinery, wheel, tire, soil, dirt, ground, leveling, compaction, earthmoving, heavy-equipment, construction-site, roadwork, gravel, tread, close-up, rolling, vehicle, engineering, worksite, dust"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-159014/",
+      "author": "JayShawflybydrones",
+      "license": "Pixabay Content License",
+      "query": "tires",
+      "tags": "La Guajira, Colombia, off-road, four-wheel-drive, SUV, convoy, vehicle, desert, arid, landscape, aerial, drone, dirt-road, driving, travel, expedition, tire-track, plain, wilderness, blue-sky"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-94110/",
+      "author": "POVStudio",
+      "license": "Pixabay Content License",
+      "query": "tires",
+      "tags": "car, red car, drifting, tire mark, skid mark, asphalt, road, overhead view, aerial view, circular motion, driving, vehicle, stunt driving, motorsport, lane marking, rubber, turn, donut drift, road surface, controlled slide"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-24125/",
+      "author": "WestNL",
+      "license": "Pixabay Content License",
+      "query": "car wheel",
+      "tags": "car, car-interior, steering-wheel, dashboard, navigation-system, gps, night, night-driving, city, street, road, streetlight, windshield, cockpit, illuminated, blue-light, red-light, travel, urban, luxury-car"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-536/",
+      "author": "Vimeo-Free-Videos",
+      "license": "Pixabay Content License",
+      "query": "car wheel",
+      "tags": "car, driving, road, road trip, travel, couple, driver, passenger, steering wheel, dashboard, car interior, gear shift, wristwatch, ring, hand, countryside, journey, companionship, window view, cinematic"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-218920/",
+      "author": "GreenCardShow",
+      "license": "Pixabay Content License",
+      "query": "truck tire",
+      "tags": "military vehicle, Humvee, armored vehicle, military truck, army, defense, transport, off-road, wheel, tire, grille, windshield, shipping container, storage yard, parked, outdoor, industrial, tactical vehicle, military surplus, beige"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-221818/",
+      "author": "LadislavBur",
+      "license": "Pixabay Content License",
+      "query": "truck tire",
+      "tags": "pickup truck, off-road, vehicle, black, parked, gravel, puddle, golden hour, silhouette, rugged, four-wheel drive, tire, truck bed, woodland, power line, reflection, muddy, outdoor, cinematic, rear view, sunset, terrain"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-184734/",
+      "author": "santosjesus90",
+      "license": "Pixabay Content License",
+      "query": "loaded car",
+      "tags": "car, desert, driving, drone, sand, arial, tajikistan"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-1295/",
+      "author": "Vimeo-Free-Videos",
+      "license": "Pixabay Content License",
+      "query": "loaded car",
+      "tags": "rally, rally car, motorsport, dirt track, dust, dust cloud, off-road, race, vehicle, speed, gravel, grass, countryside, road, driving, action, low-angle, motion, outdoor, car racing, sunlight"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-258791/",
+      "author": "Matthias_Groeneveld",
+      "license": "Pixabay Content License",
+      "query": "mechanic tire",
+      "tags": "morning, fog, winter, forest, Netherlands, Drenthe, grass, tree, dirt road, tire track, frost, mist, sunrise, woodland, landscape, countryside, bare tree, pine tree, path, tranquility, cloudy"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-42479/",
+      "author": "DesignScape",
+      "license": "Pixabay Content License",
+      "query": "mechanic tire",
+      "tags": "car, drift, drifting, racecar, racetrack, motorsport, tire smoke, skid, corner, asphalt, speed, driving, vehicle, circuit, racing, maneuver, track, tire, smoke, curb, barrier, turquoise"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-123180/",
+      "author": "Marsel_beijing",
+      "license": "Pixabay Content License",
+      "query": "car wheel driving",
+      "tags": "car, vehicle, wheel, tire, rock, gravel, off-road, rocky terrain, mountain, nature, driving, motion, bounce, obstacle, adventure, blue sky, vertical video, close-up, summer, dust, stone"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-133698/",
+      "author": "blackmarketmusic",
+      "license": "Pixabay Content License",
+      "query": "car wheel driving",
+      "tags": "driver, car, driving, steering wheel, hand, dashboard, speedometer, road, vehicle, navigation, GPS, windshield, instrument panel, commute, motion, interior, close-up, safety, traffic, city road, passenger car"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-210762/",
+      "author": "Matthias_Groeneveld",
+      "license": "Pixabay Content License",
+      "query": "parked car",
+      "tags": "aerial, drone, overhead-view, dirt-road, road-junction, intersection, unpaved-road, person, walking, car, parked-car, rural, countryside, field, grass, tire-track, mud, agriculture, vehicle, shadow, landscape"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-163331/",
+      "author": "Matthias_Groeneveld",
+      "license": "Pixabay Content License",
+      "query": "parked car",
+      "tags": "road, fog, haze, forest, aerial, drone, car, vehicle, travel, transport, morning, autumn, landscape, nature, national park, Netherlands, Drenthe, Dwingelderveld, road-trip, tree"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-1137/",
+      "author": "flegmatik95",
+      "license": "Pixabay Content License",
+      "query": "tire inflation",
+      "tags": "drifting, car, sports-car, motorsport, driving, tire, tire-barrier, skid, smoke, racetrack, parking-lot, event, red, white, speed, stunt-driving, spectator, outdoor, racing, asphalt"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-1136/",
+      "author": "flegmatik95",
+      "license": "Pixabay Content License",
+      "query": "tire inflation",
+      "tags": "drifting, automobile, sports car, red, tire, smoke, motorsport, race track, stunt driving, asphalt, tire barrier, event, speed, maneuver, outdoor, spectator, blue sky, daylight, skid, car show, red sports car, driving"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-74/",
+      "author": "DistillVideos",
+      "license": "Pixabay Content License",
+      "query": "car door open",
+      "tags": "car, drifting, motorsport, race track, driver, racing helmet, tire smoke, speed, cornering, competition, sports car, asphalt, spectator, orange car, blue car, white car, gray car, outdoor, action, vehicle"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-1406/",
+      "author": "Vimeo-Free-Videos",
+      "license": "Pixabay Content License",
+      "query": "car door open",
+      "tags": "car, SUV, crossover, driving, test drive, vehicle, automotive, transport, gray, modern, design, road, test track, obstacle course, maneuver, grass, coastal, aerial, drone, motion"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-61412/",
+      "author": "AlexKopeykin",
+      "license": "Pixabay Content License",
+      "query": "tire shop",
+      "tags": "person, balaclava, sweater, tire, smoke, brick-wall, brick-building, crouching, hiding, barricade, urban, conflict, war, combat-scene, window, haze, concealment, danger, outdoor, tense, tactical"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-92837/",
+      "author": "23974438",
+      "license": "Pixabay Content License",
+      "query": "tire shop",
+      "tags": "desert, sand-dune, sand, oasis, water, lagoon, landscape, nature, arid, palm-tree, shoreline, reflection, ripple, sunlight, golden, travel, wilderness, tire-track, blue-sky, undulating, tranquility"
+    }
+  ],
+  "fact_sources": [
+    "49 CFR 574.5 (US DOT), код дати = тиждень + рік, на одній боковині: https://www.law.cornell.edu/cfr/text/49/574.5",
+    "Pirelli UK, load index 91 = 615 кг, нижчий не ставити: https://pirelli.com/tyres/en-gb/car/driving-and-tyre-tips/how-to-read/tyre-load-index",
+    "Continental UK, load index: вищий можна, нижчий ні; табличка на дверях водія / інструкція: https://www.continental-tyres.co.uk/tyre-knowledge/load-index/",
+    "Volvo UK, Adjusting tyre pressure: міряти на холодну, ~3 год, тепла після ~1,5 км, не спускати з теплої шини, норма на стійці дверей водія"
+  ],
+  "video": "tiktok-gt-tires-05-three-things.mp4",
+  "editor_note": "GT TIRES, гілка gt-tires-videos. Не опубліковано. Кадри — ілюстрації з Pixabay, не та сама шина."
+}
