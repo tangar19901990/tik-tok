@@ -122,9 +122,32 @@ def tts(text, voice, target, rate="+12%"):
 
 # ---------- media search ----------
 
+BLOCK_TAGS |= {"person", "persons", "war", "conflict", "combat", "military", "army",
+               "armored", "tactical", "balaclava", "hiding", "weapon", "soldier",
+               "desert", "dune", "aerial", "drone", "arial", "overhead", "drift",
+               "drifting", "racing", "race", "racecar", "rally", "motorsport",
+               "stunt", "smoke", "couple", "construction", "excavator", "loader",
+               "machinery", "earthmoving", "wilderness", "expedition", "convoy",
+               "humvee", "bulldozer", "mud", "muddy"}
+NOT_TIRE = ("track", "mark", "skid", "print", "barrier", "smoke")
+
+
+def tag_words(tags):
+    """All words of the tags, and the words that really mean the object
+    (a 'tire-track' or 'tire smoke' tag does not mean a tire on screen)."""
+    phrases = [t.strip().lower() for t in tags.split(",") if t.strip()]
+    every = set(re.findall(r"[a-z]+", " ".join(phrases)))
+    real = set()
+    for ph in phrases:
+        if any(x in ph for x in NOT_TIRE):
+            continue
+        real |= set(re.findall(r"[a-z]+", ph))
+    return every, real
+
+
 def _tags_ok(tags):
-    words = set(re.findall(r"[a-z]+", tags.lower()))
-    return bool(words & CAR_TAGS) and not (words & BLOCK_TAGS)
+    every, real = tag_words(tags)
+    return bool(real & CAR_TAGS) and not (every & BLOCK_TAGS)
 
 
 def pixabay(kind, query, key, need=None):
@@ -145,9 +168,11 @@ def pixabay(kind, query, key, need=None):
         tags = h.get("tags", "")
         if not _tags_ok(tags):
             continue
-        words = set(re.findall(r"[a-z]+", tags.lower()))
-        score = len(words & need) if need else 1
-        if score == 0:
+        _, words = tag_words(tags)
+        qwords = set(re.findall(r"[a-z]+", query.lower())) - {"car", "close", "up"}
+        qscore = len(words & qwords)
+        score = (len(words & need) if need else 1) + qscore
+        if (need and not words & need) or (kind == "video" and qscore == 0):
             continue
         if kind == "photo":
             url, w, hh = h.get("largeImageURL"), h.get("imageWidth", 0), h.get("imageHeight", 0)
@@ -170,7 +195,7 @@ def pixabay(kind, query, key, need=None):
                     "tags": tags, "author": h.get("user", ""), "vertical": hh > w,
                     "license": "Pixabay Content License", "score": score})
     # most relevant first, then vertical, then Pixabay's popularity order
-    return sorted(out, key=lambda c: (-min(c["score"], 3), not c["vertical"]))
+    return sorted(out, key=lambda c: (-min(c["score"], 4), not c["vertical"]))
 
 
 def download(url, target):
