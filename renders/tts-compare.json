@@ -1,0 +1,45 @@
+{
+  "phrase": "Шина тепла вже після півтора кілометра, тож краще, щоб авто постояло близько трьох годин. Нижчий індекс, ніж вказав виробник авто, ставити не можна.",
+  "results": [
+    {
+      "engine": "tts_uk",
+      "voice": "mykyta",
+      "ok": true,
+      "wer": 0.13,
+      "heard": "Шина тепла вже після півтора кілометра. Тож краще, щоб авто постояло близько трьох годин нижчий індекс, ніж вказав виробних авто ставити неможна.",
+      "sample": "tts-sample-tts_uk-mykyta.mp3"
+    },
+    {
+      "engine": "ukrainian-tts",
+      "voice": "Mykyta",
+      "ok": false
+    },
+    {
+      "engine": "ukrainian-tts",
+      "voice": "Dmytro",
+      "ok": false
+    },
+    {
+      "engine": "ukrainian-tts",
+      "voice": "Oleksa",
+      "ok": false
+    },
+    {
+      "engine": "tts_uk",
+      "voice": "tetiana",
+      "ok": true,
+      "wer": 0.217,
+      "heard": "Шина тепла вже після півтора кілометра. Тож краще, щоб авто постоїло близько трьох годин ниж чи індекс, ніж вказав виробник авто ставити неможна.",
+      "sample": "tts-sample-tts_uk-tetiana.mp3"
+    },
+    {
+      "engine": "ukrainian-tts",
+      "voice": "Tetiana",
+      "ok": false
+    }
+  ],
+  "choice": {
+    "engine": "tts_uk",
+    "voice": "mykyta"
+  }
+}

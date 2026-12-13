@@ -1,8 +1,8 @@
 {
   "title": "3 речі на шині: дата, навантаження, тиск",
   "script": "Три речі на шині, які мало хто перевіряє! Перша — дата випуску. Знайдіть на боковині Ді О Ті і код після нього. Останні чотири цифри — тиждень і рік. Двадцять п'ять двадцять три — двадцять п'ятий тиждень двадцять третього року. Код дати часто лише на одній боковині, тож огляньте обидві. Друга — індекс навантаження. Дев'яносто один — це не швидкість, а вага. Дев'яносто один — до шестисот п'ятнадцяти кілограмів на одну шину. Нижчий індекс, ніж вказав виробник авто, ставити не можна. Третя — тиск. Міряйте його на холодну: у русі шина гріється, і тиск росте. Шина тепла вже після півтора кілометра, тож краще, щоб авто постояло близько трьох годин. І не спускайте повітря з гарячої шини: охолоне — і тиску забракне. Норму тиску й потрібний індекс шукайте на табличці в прорізі водійських дверей або в інструкції. А яку з трьох ви не знали? Пишіть у коментарях!",
-  "voice": "uk-UA-OstapNeural",
-  "duration": 67.4,
+  "voice": "tts_uk:mykyta",
+  "duration": 71.2,
   "visual_sources": [
     {
       "kind": "video",
@@ -67,14 +67,6 @@
       "license": "Pixabay Content License",
       "query": "car wheel",
       "tags": "driver, car, driving, steering wheel, hand, dashboard, speedometer, road, vehicle, navigation, GPS, windshield, instrument panel, commute, motion, interior, close-up, safety, traffic, city road, passenger car"
-    },
-    {
-      "kind": "photo",
-      "page_url": "https://pixabay.com/photos/car-road-tire-asphalt-vehicle-932455/",
-      "author": "tookapic",
-      "license": "Pixabay Content License",
-      "query": "tires",
-      "tags": "car, road, car wallpapers, tire, asphalt, vehicle, drive, driving, wheel, road trip, journey, highway, transportation, auto, automobile, rubber, trip, automotive"
     },
     {
       "kind": "photo",
