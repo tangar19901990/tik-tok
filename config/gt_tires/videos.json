@@ -404,17 +404,17 @@
         "media": [
           {
             "type": "video",
-            "q": "new tires",
+            "q": "tire close up",
             "tire": true
           },
           {
             "type": "video",
-            "q": "tire shop",
+            "q": "tires",
             "tire": true
           },
           {
-            "type": "video",
-            "q": "car tire",
+            "type": "photo",
+            "q": "tires stack",
             "tire": true
           },
           {
@@ -590,22 +590,17 @@
         "media": [
           {
             "type": "video",
-            "q": "loaded car",
-            "tire": false
-          },
-          {
-            "type": "video",
-            "q": "car trunk",
-            "tire": false
-          },
-          {
-            "type": "video",
-            "q": "car driving road",
+            "q": "car highway",
             "tire": false
           },
           {
             "type": "photo",
             "q": "car trunk luggage",
+            "tire": false
+          },
+          {
+            "type": "photo",
+            "q": "car on road",
             "tire": false
           }
         ]
@@ -683,23 +678,18 @@
         "hl": [],
         "media": [
           {
-            "type": "video",
+            "type": "photo",
             "q": "parked car",
             "tire": false
           },
           {
             "type": "video",
-            "q": "car parking",
-            "tire": false
-          },
-          {
-            "type": "video",
-            "q": "city driving car",
+            "q": "parking lot car",
             "tire": false
           },
           {
             "type": "photo",
-            "q": "parked car",
+            "q": "car parking",
             "tire": false
           }
         ]
@@ -737,18 +727,18 @@
         "media": [
           {
             "type": "video",
-            "q": "car door open",
-            "tire": false
-          },
-          {
-            "type": "video",
-            "q": "car door",
-            "tire": false
+            "q": "tire pressure",
+            "tire": true
           },
           {
             "type": "photo",
-            "q": "car door open",
-            "tire": false
+            "q": "tire pressure gauge",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire valve",
+            "tire": true
           }
         ]
       },
@@ -768,13 +758,13 @@
             "tire": true
           },
           {
-            "type": "video",
-            "q": "car tire change",
+            "type": "photo",
+            "q": "tire workshop",
             "tire": true
           },
           {
             "type": "photo",
-            "q": "tire change",
+            "q": "tires mechanic",
             "tire": true
           }
         ]

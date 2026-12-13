@@ -128,7 +128,10 @@ BLOCK_TAGS |= {"person", "persons", "war", "conflict", "combat", "military", "ar
                "drifting", "racing", "race", "racecar", "rally", "motorsport",
                "stunt", "smoke", "couple", "construction", "excavator", "loader",
                "machinery", "earthmoving", "wilderness", "expedition", "convoy",
-               "humvee", "bulldozer", "mud", "muddy"}
+               "humvee", "bulldozer", "mud", "muddy", "insect", "bee", "honeybee",
+               "macro", "train", "metro", "subway", "railway", "cabin", "wooden",
+               "sign", "notice", "tree", "oak", "beach", "ocean", "pedestrian",
+               "shoe", "leg", "walking", "footstep", "snow", "snowfall"}
 NOT_TIRE = ("track", "mark", "skid", "print", "barrier", "smoke")
 
 
