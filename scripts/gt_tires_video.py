@@ -136,7 +136,7 @@ def open_tts_choice(video):
     return engine, voice
 
 
-def open_tts_batch(engine, voice, texts):
+def open_tts_batch(engine, voice, texts, tempo=1.0):
     """Synthesize all scene texts in one go (model loads once). Returns wav paths,
     each trimmed of leading/trailing silence."""
     venv = {"ukrainian-tts": os.environ.get("VENV_UKRTTS", "/tmp/venv-ukrtts"),
@@ -153,6 +153,7 @@ def open_tts_batch(engine, voice, texts):
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(r), "-af",
              "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,"
              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,"
+             + (f"atempo={tempo:.3f}," if abs(tempo - 1) > 0.001 else "") +
              "afade=t=in:d=0.01", "-ar", "44100", "-b:a", "192k", str(c)])
         clean.append(c)
     return clean
@@ -259,8 +260,9 @@ BLOCK_TAGS |= {"person", "persons", "war", "conflict", "combat", "military", "ar
                "humvee", "bulldozer", "mud", "muddy", "insect", "bee", "honeybee",
                "macro", "train", "metro", "subway", "railway", "cabin", "wooden",
                "sign", "notice", "tree", "oak", "beach", "ocean", "pedestrian",
-               "shoe", "leg", "walking", "footstep", "snow", "snowfall"}
-NOT_TIRE = ("track", "mark", "skid", "print", "barrier", "smoke")
+               "shoe", "leg", "walking", "footstep", "snow", "snowfall", "escalator",
+               "stair", "stairs", "staircase", "stairway", "stair-tread", "moving-staircase"}
+NOT_TIRE = ("track", "mark", "skid", "print", "barrier", "smoke", "stair", "escalator")
 
 
 def tag_words(tags):
@@ -627,7 +629,8 @@ def build(video):
     choice = open_tts_choice(video)
     if choice:
         print(f"voice engine: {choice[0]} / {choice[1]}")
-        pre = open_tts_batch(choice[0], choice[1], [s["say"] for s in scenes])
+        pre = open_tts_batch(choice[0], choice[1], [s["say"] for s in scenes],
+                             float(video.get("tempo", 1.0)))
         video = dict(video, voice=f"{choice[0]}:{choice[1]}")
     for i, s in enumerate(scenes):
         mp3 = TEMP / f"voice-{i}.mp3"
