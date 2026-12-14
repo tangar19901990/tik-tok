@@ -1,0 +1,95 @@
+{
+  "title": "Індикатор зносу: коли міняти шину",
+  "script": "Ця дрібниця каже, коли міняти шину! На боковині знайдіть маленьку стрілку або значок. Навпроти, в канавці, є виступ — індикатор зносу. Стерся до нього протектор — пора міняти шину. А свої перевіряли? Підписуйтесь — у нас ще повний багажник корисного!",
+  "voice": "ukrainian-tts:Mykyta",
+  "duration": 23.7,
+  "visual_sources": [
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-225600/",
+      "author": "Matthias_Groeneveld",
+      "license": "Pixabay Content License",
+      "query": "tire tread close up",
+      "tags": "vehicle, car, blue, off-road, SUV, spare-tire, tire, tread, rear, bodywork, sunlight, lens-flare, summer, outdoors, travel, adventure, rugged, close-up, low-angle, parked, sun-glare"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-198/",
+      "author": "Life-Of-Vids",
+      "license": "Pixabay Content License",
+      "query": "tire tread close up",
+      "tags": "escalator, step, stair-tread, moving-staircase, stairway, metal, steel, machine, mechanism, transport, indoor, motion, automation, close-up, diagonal, modern, silver, yellow, industrial, conveyor"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-36656/",
+      "author": "CagnoDiMediaProduction",
+      "license": "Pixabay Content License",
+      "query": "tire close up",
+      "tags": "wheel, alloy wheel, rim, car wheel, automotive, auto part, warehouse, storage, shelving, metal rack, inventory, spare part, vehicle, car, tire shop, stack, industrial, garage, close-up, wheel storage, rim rack"
+    },
+    {
+      "kind": "video",
+      "page_url": "https://pixabay.com/videos/id-123180/",
+      "author": "Marsel_beijing",
+      "license": "Pixabay Content License",
+      "query": "tire close up",
+      "tags": "car, vehicle, wheel, tire, rock, gravel, off-road, rocky terrain, mountain, nature, driving, motion, bounce, obstacle, adventure, blue sky, vertical video, close-up, summer, dust, stone"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/winter-tires-car-tire-profile-tire-1011442/",
+      "author": "rkit",
+      "license": "Pixabay Content License",
+      "query": "tire tread",
+      "tags": "winter tires, car tire, profile, tire, winter, rubber, automobile, template, grooves, car tire, tire, tire, tire, tire, tire"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/car-tyre-vehicle-auto-wheel-tire-3386977/",
+      "author": "AutoPhotography",
+      "license": "Pixabay Content License",
+      "query": "tire tread",
+      "tags": "car, tyre, vehicle, auto, wheel, tire, automobile, car wallpapers, rubber, automotive, pirelli tyres, continental tyres, goodyear, tyre tread, brown car"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/tire-tread-wheel-rubber-auto-tyre-4636196/",
+      "author": "Perkons",
+      "license": "Pixabay Content License",
+      "query": "tire tread",
+      "tags": "tire, tread, wheel, rubber, auto, tyre, automobile, design, tire, tire, tire, tire, tire, tread, tread, tread, tread, tread, tyre, tyre"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/pneu-tire-wheel-automobile-road-3406963/",
+      "author": "RoyBuri",
+      "license": "Pixabay Content License",
+      "query": "tire tread",
+      "tags": "pneu, tire, wheel, automobile, road, rubber, profile, winter, asphalt, pneu, pneu, pneu, pneu, pneu"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/tire-automobile-workshop-1749597/",
+      "author": "geraldoswald62",
+      "license": "Pixabay Content License",
+      "query": "tire workshop",
+      "tags": "tire, automobile, workshop, winter tires, tyres, shut off, vehicles, tire profile, rubber, dare, truck tyres, summer tires, tire service, tire, tire, tire, tire, tire, tyres, tyres, tyres, tyres, tire service"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/winter-tires-tire-service-automobile-2861853/",
+      "author": "HutchRock",
+      "license": "Pixabay Content License",
+      "query": "tire workshop",
+      "tags": "winter tires, tire service, automobile, tire, tyres, tire profile, security, workshop, summer tires, winter tires, tire, tire, tire, tire, tire, tyres, tyres, tyres, tyres, workshop"
+    }
+  ],
+  "fact_sources": [
+    "Continental UK, Tread depth: індикатори в основних канавках, на боковині маленька стрілка і TWI; рівно з протектором — міняти: https://www.continental-tyres.co.uk/tyre-knowledge/tread-depth/",
+    "Michelin, Tyre wear indicator: протектор зрівнявся з індикатором — мінімальна глибина (1,6 мм для легкових); на Michelin позначка — Michelin Man на боковині: https://middle-east.michelin.com/en/auto/advice/change-tyres/tyre-wear-indicator",
+    "ПДР України п. 31.4 і 31.4.5 а: заборонено експлуатацію, якщо шини легкових авто мають залишкову висоту малюнка протектора менше 1,6 мм"
+  ],
+  "video": "tiktok-gt-tires-06-wear-indicator.mp4",
+  "editor_note": "GT TIRES, гілка gt-tires-videos. Не опубліковано. Кадри — ілюстрації з Pixabay, не та сама шина."
+}
