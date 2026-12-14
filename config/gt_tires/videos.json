@@ -770,5 +770,176 @@
         ]
       }
     ]
+  },
+  {
+    "id": "06-wear-indicator",
+    "title": "Індикатор зносу: коли міняти шину",
+    "voice": "uk-UA-OstapNeural",
+    "rate": "+14%",
+    "lively": true,
+    "shots": 2,
+    "sources": [
+      "Continental UK, Tread depth: індикатори в основних канавках, на боковині маленька стрілка і TWI; рівно з протектором — міняти: https://www.continental-tyres.co.uk/tyre-knowledge/tread-depth/",
+      "Michelin, Tyre wear indicator: протектор зрівнявся з індикатором — мінімальна глибина (1,6 мм для легкових); на Michelin позначка — Michelin Man на боковині: https://middle-east.michelin.com/en/auto/advice/change-tyres/tyre-wear-indicator",
+      "ПДР України п. 31.4 і 31.4.5 а: заборонено експлуатацію, якщо шини легкових авто мають залишкову висоту малюнка протектора менше 1,6 мм"
+    ],
+    "scenes": [
+      {
+        "say": "Ця дрібниця каже, коли міняти шину!",
+        "label": "КОЛИ МІНЯТИ ШИНУ?",
+        "sub": "підкаже одна дрібниця",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire tread close up",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tyre tread",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "На боковині знайдіть маленьку стрілку або значок.",
+        "label": "СТРІЛКА НА БОКОВИНІ",
+        "sub": "часто поруч напис TWI",
+        "marking": [
+          "▲",
+          " ",
+          "TWI"
+        ],
+        "hl": [
+          0
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire close up",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire sidewall",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "car tire",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Навпроти, в канавці, є виступ — індикатор зносу.",
+        "label": "ІНДИКАТОР ЗНОСУ",
+        "sub": "виступ у канавці протектора",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire tread close up",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tyre tread",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "Стерся до нього протектор — пора міняти шину.",
+        "label": "ЧАС МІНЯТИ ШИНУ",
+        "sub": "менше 1,6 мм — їздити заборонено (ПДР)",
+        "marking": [
+          "1,6",
+          " ",
+          "мм"
+        ],
+        "hl": [
+          0
+        ],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire tread close up",
+            "tire": true
+          },
+          {
+            "type": "video",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire tread",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tyre tread",
+            "tire": true
+          }
+        ]
+      },
+      {
+        "say": "А свої перевіряли? Підписуйтесь — у нас ще повний багажник корисного!",
+        "end": true,
+        "label": "GT TIRES",
+        "sub": "підбір і шиномонтаж",
+        "question": "А СВОЇ ШИНИ ПЕРЕВІРЯЛИ?",
+        "cta": "підписуйтесь",
+        "marking": null,
+        "hl": [],
+        "media": [
+          {
+            "type": "video",
+            "q": "tire shop",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tire workshop",
+            "tire": true
+          },
+          {
+            "type": "photo",
+            "q": "tires",
+            "tire": true
+          }
+        ],
+        "cta_sub": "у нас ще повний багажник корисного"
+      }
+    ]
   }
 ]

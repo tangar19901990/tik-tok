@@ -179,6 +179,75 @@ def estimate_events(text, seconds):
     return ev
 
 
+_WHISPER = None
+
+
+def _vowels(w):
+    return len(re.findall(r"[аеєиіїоуюяАЕЄИІЇОУЮЯ]", w)) or 1
+
+
+def align_events(audio, text):
+    """Word timings from the real voice: faster-whisper word timestamps,
+    matched to the script words. Words whisper misheard or skipped get
+    time spread between their matched neighbours. Falls back to estimate."""
+    global _WHISPER
+    seconds = duration_of(audio)
+    try:
+        from faster_whisper import WhisperModel
+        if _WHISPER is None:
+            _WHISPER = WhisperModel("small", device="cpu", compute_type="int8")
+        segs, _ = _WHISPER.transcribe(str(audio), language="uk", word_timestamps=True,
+                                      beam_size=5, vad_filter=False)
+        rec = [(_norm(w.word), w.start, w.end) for sg in segs for w in (sg.words or [])]
+        rec = [r for r in rec if r[0]]
+    except Exception as exc:                      # no whisper: keep the estimate
+        print(f"align: whisper unavailable ({exc}); estimating", file=sys.stderr)
+        return estimate_events(text, seconds)
+    if not rec:
+        return estimate_events(text, seconds)
+    import difflib
+    words = [w.strip(".,?!:;—–-«»\"") for w in text.split()]
+    words = [w for w in words if _norm(w)]
+    times = [None] * len(words)
+    sm = difflib.SequenceMatcher(None, [_norm(w) for w in words], [r[0] for r in rec], autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            for k in range(i2 - i1):
+                times[i1 + k] = (rec[j1 + k][1], rec[j1 + k][2])
+        elif tag == "replace":                    # spread script words over the heard span
+            a, b = rec[j1][1], rec[j2 - 1][2]
+            ws = [_vowels(w) for w in words[i1:i2]]
+            t = a
+            for k, wv in enumerate(ws):
+                span = (b - a) * wv / sum(ws)
+                times[i1 + k] = (t, t + span * 0.9)
+                t += span
+    # fill gaps (deleted / unheard words) between known neighbours
+    i = 0
+    while i < len(words):
+        if times[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(words) and times[j] is None:
+            j += 1
+        a = times[i - 1][1] if i > 0 else 0.03
+        b = times[j][0] if j < len(words) else seconds - 0.05
+        b = max(b, a + 0.12 * (j - i))
+        ws = [_vowels(w) for w in words[i:j]]
+        t = a
+        for k, wv in enumerate(ws):
+            span = (b - a) * wv / sum(ws)
+            times[i + k] = (t, t + span * 0.9)
+            t += span
+        i = j
+    matched = sum(1 for tag, i1, i2, *_ in sm.get_opcodes() if tag == "equal" for _ in range(i2 - i1))
+    print(f"align: {matched}/{len(words)} words matched exactly")
+    return [{"type": "WordBoundary", "offset": int(st * captions.TICKS),
+             "duration": int(max(0.05, en - st) * captions.TICKS), "text": w}
+            for w, (st, en) in zip(words, times)]
+
+
 # ---------- media search ----------
 
 BLOCK_TAGS |= {"person", "persons", "war", "conflict", "combat", "military", "army",
@@ -346,7 +415,7 @@ def overlay(scene, marking, idx, total, base_png, panel_png):
     if scene.get("end") and scene.get("question"):
         lines = wrap(p, scene["question"], font(76), W - 160)
         top = 430
-        h = 70 + 92 * len(lines) + 150
+        h = 70 + 92 * len(lines) + 150 + (125 if scene.get("cta_sub") else 0)
         p.rectangle([0, top, W, top + h], fill=(14, 14, 14, 215))
         p.rectangle([0, top, 14, top + h], fill=RED)
         y = top + 45
@@ -355,9 +424,17 @@ def overlay(scene, marking, idx, total, base_png, panel_png):
             y += 92
         cta = scene.get("cta", "").upper()
         cf = font(46)
+        while p.textlength(cta, font=cf) + 70 > W - 120:
+            cf = font(cf.size - 2)
         cw = p.textlength(cta, font=cf) + 70
         p.rounded_rectangle([(W - cw) / 2, y + 25, (W + cw) / 2, y + 105], radius=40, fill=RED)
         center_text(p, y + 38, cta, cf, WHITE)
+        if scene.get("cta_sub"):
+            sf = font(44, False)
+            yy = y + 135
+            for ln in wrap(p, scene["cta_sub"], sf, W - 200):
+                center_text(p, yy, ln, sf, (240, 240, 240))
+                yy += 56
     elif scene.get("end"):
         p.rectangle([0, 470, W, 900], fill=(14, 14, 14, 205))
         center_text(p, 560, "GT TIRES", font(150), WHITE)
@@ -556,7 +633,7 @@ def build(video):
         mp3 = TEMP / f"voice-{i}.mp3"
         if choice:
             mp3 = pre[i]
-            events = estimate_events(s["say"], duration_of(mp3))
+            events = align_events(mp3, s["say"])
         else:
             events = tts(s["say"], video["voice"], mp3, video.get("rate", "+12%"))
         speech = duration_of(mp3)
@@ -594,7 +671,7 @@ def build(video):
     text = ass.read_text(encoding="utf-8")
     for token, final in SHOWN_FINAL.items():
         text = text.replace(token, final)
-    text = text.replace("DejaVu Sans,74", "DejaVu Sans,86").replace("\\fscx112\\fscy112", "\\fscx120\\fscy120")
+    text = text.replace("DejaVu Sans,74", "DejaVu Sans,86").replace("\\fscx112\\fscy112", "\\fscx138\\fscy138\\t(0,110,\\fscx120\\fscy120)")
     ass.write_text(text.replace(
         ",2,40,40,330,1", ",2,50,50,250,1").replace(
         "&H80000000,-1", "&HA0000000,-1"), encoding="utf-8")

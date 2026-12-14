@@ -31,30 +31,24 @@ jobs:
 
       - run: pip install -r requirements.txt pillow
 
-      # Open-source Ukrainian TTS (MIT): robinhad/ukrainian-tts and egorsmkv/tts_uk,
-      # each in its own venv; faster-whisper scores which voice reads clearest.
+      # Open-source Ukrainian TTS (MIT): robinhad/ukrainian-tts, voice Mykyta
+      # (won the 6-voice Whisper comparison, see scripts/tts_compare.py).
+      # faster-whisper aligns captions to the real voice, word by word.
       - name: Install open-source Ukrainian TTS
         if: github.ref == 'refs/heads/gt-tires-videos'
         run: |
           sudo apt-get install -y libsndfile1
           python -m venv /tmp/venv-ukrtts
           /tmp/venv-ukrtts/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          /tmp/venv-ukrtts/bin/pip install -q ukrainian-tts soundfile six || echo "ukrainian-tts install failed"
-          python -m venv /tmp/venv-ttsuk
-          /tmp/venv-ttsuk/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          /tmp/venv-ttsuk/bin/pip install -q tts-uk soundfile || echo "tts_uk install failed"
+          /tmp/venv-ukrtts/bin/pip install -q ukrainian-tts soundfile six
           pip install -q faster-whisper
-
-      - name: Compare voices
-        if: github.ref == 'refs/heads/gt-tires-videos'
-        run: python scripts/tts_compare.py
 
       # Branch gt-tires-videos: GT TIRES video from config/gt_tires/videos.json
       - name: Generate GT TIRES video
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          GT_VIDEO: "05-three-things"
-          GT_TTS: "auto"
+          GT_VIDEO: "06-wear-indicator"
+          GT_TTS: "ukrainian-tts:Mykyta"
         run: python scripts/gt_tires_video.py
 
       - name: Send to Telegram
