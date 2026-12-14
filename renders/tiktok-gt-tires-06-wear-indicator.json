@@ -1,8 +1,8 @@
 {
   "title": "Індикатор зносу: коли міняти шину",
-  "script": "Ця дрібниця каже, коли міняти шину! На боковині знайдіть маленьку стрілку або значок. Навпроти, в канавці, є виступ — індикатор зносу. Стерся до нього протектор — пора міняти шину. А свої перевіряли? Підписуйтесь — у нас ще повний багажник корисного!",
+  "script": "Ця дрібниця каже, коли міняти шину! На боковині знайдіть стрілку або значок. Навпроти, в канавці, є виступ — індикатор зносу. Стерся до нього протектор — пора міняти шину. А свої перевіряли? Підписуйтесь — у нас ще повний багажник корисного!",
   "voice": "ukrainian-tts:Mykyta",
-  "duration": 23.7,
+  "duration": 20.1,
   "visual_sources": [
     {
       "kind": "video",
@@ -13,12 +13,12 @@
       "tags": "vehicle, car, blue, off-road, SUV, spare-tire, tire, tread, rear, bodywork, sunlight, lens-flare, summer, outdoors, travel, adventure, rugged, close-up, low-angle, parked, sun-glare"
     },
     {
-      "kind": "video",
-      "page_url": "https://pixabay.com/videos/id-198/",
-      "author": "Life-Of-Vids",
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/winter-tires-car-tire-profile-tire-1011442/",
+      "author": "rkit",
       "license": "Pixabay Content License",
-      "query": "tire tread close up",
-      "tags": "escalator, step, stair-tread, moving-staircase, stairway, metal, steel, machine, mechanism, transport, indoor, motion, automation, close-up, diagonal, modern, silver, yellow, industrial, conveyor"
+      "query": "tire tread",
+      "tags": "winter tires, car tire, profile, tire, winter, rubber, automobile, template, grooves, car tire, tire, tire, tire, tire, tire"
     },
     {
       "kind": "video",
@@ -35,14 +35,6 @@
       "license": "Pixabay Content License",
       "query": "tire close up",
       "tags": "car, vehicle, wheel, tire, rock, gravel, off-road, rocky terrain, mountain, nature, driving, motion, bounce, obstacle, adventure, blue sky, vertical video, close-up, summer, dust, stone"
-    },
-    {
-      "kind": "photo",
-      "page_url": "https://pixabay.com/photos/winter-tires-car-tire-profile-tire-1011442/",
-      "author": "rkit",
-      "license": "Pixabay Content License",
-      "query": "tire tread",
-      "tags": "winter tires, car tire, profile, tire, winter, rubber, automobile, template, grooves, car tire, tire, tire, tire, tire, tire"
     },
     {
       "kind": "photo",
@@ -73,7 +65,7 @@
       "page_url": "https://pixabay.com/photos/tire-automobile-workshop-1749597/",
       "author": "geraldoswald62",
       "license": "Pixabay Content License",
-      "query": "tire workshop",
+      "query": "tire tread",
       "tags": "tire, automobile, workshop, winter tires, tyres, shut off, vehicles, tire profile, rubber, dare, truck tyres, summer tires, tire service, tire, tire, tire, tire, tire, tyres, tyres, tyres, tyres, tire service"
     },
     {
@@ -83,6 +75,14 @@
       "license": "Pixabay Content License",
       "query": "tire workshop",
       "tags": "winter tires, tire service, automobile, tire, tyres, tire profile, security, workshop, summer tires, winter tires, tire, tire, tire, tire, tire, tyres, tyres, tyres, tyres, workshop"
+    },
+    {
+      "kind": "photo",
+      "page_url": "https://pixabay.com/photos/tires-workshop-mechanic-garage-4724225/",
+      "author": "RoamerDiary",
+      "license": "Pixabay Content License",
+      "query": "tire workshop",
+      "tags": "tires, workshop, mechanic, garage, wheel, repair, service, tyres, tire, shop, gray shopping, gray shop, gray garage, gray service, garage, tyres, tyres, tyres, tyres, tyres"
     }
   ],
   "fact_sources": [
